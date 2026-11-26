@@ -109,12 +109,8 @@ export function getSyllabusStats(
   };
 
   const overall = summarize(chapters);
-  const mainChapters = chapters.filter(
-    (c) => c.examCoverage === 'Both' || c.examCoverage === 'JEE Main Only'
-  );
-  const advChapters = chapters.filter(
-    (c) => c.examCoverage === 'Both' || c.examCoverage === 'JEE Advanced Only'
-  );
+  const mainChapters = chapters.filter((c) => c.jeeMain);
+  const advChapters = chapters.filter((c) => c.jeeAdvanced);
   const mainSummary = summarize(mainChapters);
   const advSummary = summarize(advChapters);
 

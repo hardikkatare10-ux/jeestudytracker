@@ -5,6 +5,7 @@ import {
   DEFAULT_CHECKLIST,
   DEFAULT_REVISION_STAGES,
   DEFAULT_TIMER_STATE,
+  SYLLABUS_SOURCE_VERSION,
 } from '../data/initialSyllabus';
 import { clearMockExamState } from '../data/mockExamStorage';
 import {
@@ -12,6 +13,7 @@ import {
   CalendarEvent,
   Chapter,
   ChapterChecklist,
+  ClassLevel,
   ChapterStatus,
   DailyTask,
   Habit,
@@ -61,22 +63,225 @@ function normalizeChecklist(rawInput: unknown): ChapterChecklist {
 }
 
 function normalizeChapters(chapters: Chapter[]): Chapter[] {
-  return chapters.map((ch) => ({
-    ...ch,
-    checklist: normalizeChecklist(ch.checklist),
-    customChecklist: ch.customChecklist && typeof ch.customChecklist === 'object' ? ch.customChecklist : {},
-  }));
+  return chapters.map((stored) => {
+    const legacy = stored as Chapter & { examCoverage?: string };
+    const { examCoverage, ...chapter } = legacy;
+    const jeeMain =
+      typeof legacy.jeeMain === 'boolean'
+        ? legacy.jeeMain
+        : examCoverage === 'Both' || examCoverage === 'JEE Main Only';
+    const jeeAdvanced =
+      typeof legacy.jeeAdvanced === 'boolean'
+        ? legacy.jeeAdvanced
+        : examCoverage === 'Both' || examCoverage === 'JEE Advanced Only';
+
+    return {
+      ...chapter,
+      jeeMain,
+      jeeAdvanced,
+      isExtended:
+        typeof legacy.isExtended === 'boolean'
+          ? legacy.isExtended
+          : !jeeMain && !jeeAdvanced,
+      includeInMockExams:
+        typeof legacy.includeInMockExams === 'boolean' ? legacy.includeInMockExams : true,
+      checklist: normalizeChecklist(legacy.checklist),
+      customChecklist:
+        legacy.customChecklist && typeof legacy.customChecklist === 'object'
+          ? legacy.customChecklist
+          : {},
+    };
+  });
 }
 
 const CHAPTER_MIGRATION_ALIASES: Record<string, string[]> = {
-  'units and measurements': ['physics and measurement'],
-  'sequence and series': ['sequences and series'],
-  'three dimensional geometry': ['three-dimensional geometry'],
-  'trigonometry': ['trigonometric functions'],
-  'binomial theorem and its simple applications': ['binomial theorem'],
+  'Physics::laws of motion': ["Newton's Laws of Motion", 'Friction'],
+  'Physics::work, energy and power': ['Work, Power and Energy'],
+  'Physics::properties of solids and liquids': [
+    'Mechanical Properties of Solids',
+    'Mechanical Properties of Fluids',
+    'Thermal Properties of Matter',
+  ],
+  'Physics::oscillations and waves': ['Simple Harmonic Motion', 'Waves'],
+  'Physics::magnetic effects of current and magnetism': [
+    'Moving Charges and Magnetism',
+    'Magnetism and Matter',
+  ],
+  'Physics::electromagnetic induction and alternating currents': [
+    'Electromagnetic Induction',
+    'Alternating Current',
+  ],
+  'Physics::optics': ['Ray Optics', 'Wave Optics'],
+  'Physics::dual nature of matter and radiation': ['Dual Nature of Radiation and Matter'],
+  'Physics::atoms and nuclei': ['Atoms', 'Nuclei'],
+  'Physics::electronic devices': ['Semiconductor Electronics'],
+  'Physics::experimental skills': ['Errors in Measurement', 'Current Electricity'],
+  'Chemistry::some basic concepts in chemistry': [
+    'Some Basic Concepts of Chemistry (Mole Concept)',
+  ],
+  'Chemistry::chemical bonding and molecular structure': ['Chemical Bonding'],
+  'Chemistry::equilibrium': ['Chemical Equilibrium', 'Ionic Equilibrium'],
+  'Chemistry::redox reactions and electrochemistry': ['Redox Reactions', 'Electrochemistry'],
+  'Chemistry::purification and characterisation of organic compounds': [
+    'Purification of Organic Compounds',
+    'Qualitative Analysis',
+    'Quantitative Analysis',
+  ],
+  'Chemistry::some basic principles of organic chemistry': [
+    'General Organic Chemistry (GOC)',
+    'Isomerism',
+    'Reaction Mechanism',
+  ],
+  'Chemistry::classification of elements and periodicity in properties': [
+    'Classification of Elements and Periodicity',
+  ],
+  'Chemistry::organic compounds containing halogens': ['Haloalkanes', 'Haloarenes'],
+  'Chemistry::organic compounds containing oxygen': [
+    'Alcohols',
+    'Phenols',
+    'Ethers',
+    'Aldehydes',
+    'Ketones',
+    'Carboxylic Acids',
+  ],
+  'Chemistry::organic compounds containing nitrogen': ['Amines'],
+  'Chemistry::principles related to practical chemistry': [
+    'Qualitative Analysis',
+    'Quantitative Analysis',
+    'Salt Analysis',
+    'Practical Chemistry',
+  ],
+  'Mathematics::sets, relations and functions': ['Sets', 'Relations and Functions'],
+  'Mathematics::complex numbers and quadratic equations': [
+    'Complex Numbers',
+    'Quadratic Equations',
+  ],
+  'Mathematics::binomial theorem and its simple applications': ['Binomial Theorem'],
+  'Mathematics::coordinate geometry': [
+    'Straight Lines',
+    'Circles',
+    'Parabola',
+    'Ellipse',
+    'Hyperbola',
+  ],
+  'Mathematics::three dimensional geometry': ['Three-Dimensional Geometry'],
+  'Mathematics::trigonometry': [
+    'Trigonometric Ratios and Identities',
+    'Trigonometric Equations',
+    'Inverse Trigonometric Functions',
+  ],
+  'Mathematics::matrices and determinants': ['Matrices', 'Determinants'],
+  'Mathematics::limit, continuity and differentiability': [
+    'Limits',
+    'Continuity',
+    'Differentiability',
+    'Differentiation',
+  ],
+  'Mathematics::integral calculus': [
+    'Indefinite Integration',
+    'Definite Integration',
+    'Area Under Curves',
+  ],
+  'Mathematics::statistics and probability': ['Statistics', 'Probability'],
+  'Mathematics::vector algebra': ['Vectors'],
 };
 
-export function migrateDataToV2(parsed: Partial<JeeAppData>): JeeAppData {
+function migrationTargetNames(chapter: Chapter, freshChapters: Chapter[]): string[] {
+  const exactNames = freshChapters
+    .filter(
+      (candidate) =>
+        candidate.subject === chapter.subject &&
+        candidate.name.trim().toLowerCase() === chapter.name.trim().toLowerCase(),
+    )
+    .map((candidate) => candidate.name);
+  if (exactNames.length > 0) return exactNames;
+  return CHAPTER_MIGRATION_ALIASES[
+    `${chapter.subject}::${chapter.name.trim().toLowerCase()}`
+  ] || [];
+}
+
+function chooseMigrationTarget(targets: Chapter[], context: string): Chapter | undefined {
+  const value = context.toLowerCase();
+  const targetHints: Record<string, RegExp> = {
+    'Friction': /friction|rough|coefficient of kinetic/,
+    'Alternating Current': /alternating current|\bac\b|rms|impedance|transformer/,
+    'Electromagnetic Induction': /induction|induced|flux|emf/,
+    'Wave Optics': /interference|diffraction|polarisation|wave optics/,
+    'Ray Optics': /lens|mirror|ray optics/,
+    'Nuclei': /radioactive|nuclear|half.life|nucleus/,
+    'Atoms': /atom|bohr|spectr/,
+    'Ionic Equilibrium': /\bionic\b|ph|buffer|ksp|solubility product/,
+    'Chemical Equilibrium': /equilibrium|kc|le chatelier/,
+    'Haloarenes': /haloarene|aryl halide/,
+    'Haloalkanes': /haloalkane|alkyl halide/,
+    'Phenols': /phenol/,
+    'Ethers': /ether/,
+    'Alcohols': /alcohol/,
+    'Aldehydes': /aldehyde/,
+    'Ketones': /ketone/,
+    'Carboxylic Acids': /carboxylic acid/,
+    'Amines': /amine/,
+    'Circles': /circle/,
+    'Parabola': /parabola/,
+    'Ellipse': /ellipse/,
+    'Hyperbola': /hyperbola/,
+    'Straight Lines': /straight line|slope|line/,
+    'Inverse Trigonometric Functions': /inverse trig|arctan|arcsin|arccos/,
+    'Trigonometric Equations': /trig equation|solve.*sin|solve.*cos|solve.*tan/,
+    'Trigonometric Ratios and Identities': /trig|sin|cos|tan/,
+    'Area Under Curves': /area/,
+    'Definite Integration': /definite|bounds|from .* to/,
+    'Indefinite Integration': /integral|antiderivative/,
+    'Differentiation': /derivative|differentiat|f['′]/,
+    'Differentiability': /differentiab/,
+    'Continuity': /continuity|continuous/,
+    'Limits': /limit/,
+    'Determinants': /determinant|det\b/,
+    'Matrices': /matrix|matrices/,
+    'Sets': /\bsets?\b/,
+    'Relations and Functions': /relation|function/,
+    'General Organic Chemistry (GOC)': /organic|goc|inductive|resonance|carbocation/,
+    'Isomerism': /isomer/,
+    'Reaction Mechanism': /mechanism|sn1|sn2|e1|e2/,
+    'Purification of Organic Compounds': /purif|crystall|distill|chromatograph/,
+    'Qualitative Analysis': /qualitative|anion|cation|salt/,
+    'Quantitative Analysis': /quantitative|titr|impur|purity|estimation/,
+    'Salt Analysis': /salt|cation|anion/,
+    'Practical Chemistry': /practical|experiment/,
+  };
+  return targets.find((target) => targetHints[target.name]?.test(value)) || targets[0];
+}
+
+function copyChapterProgress(target: Chapter, old: Chapter): Chapter {
+  const oldChecklist = normalizeChecklist(old.checklist);
+  const checklist: ChapterChecklist = {
+    theory: oldChecklist.theory || target.checklist.theory,
+    coachingNotes: oldChecklist.coachingNotes || target.checklist.coachingNotes,
+    moduleLevel1: oldChecklist.moduleLevel1 || target.checklist.moduleLevel1,
+    moduleLevel2: oldChecklist.moduleLevel2 || target.checklist.moduleLevel2,
+    moduleLevel3: oldChecklist.moduleLevel3 || target.checklist.moduleLevel3,
+    jeeMainPyqs: oldChecklist.jeeMainPyqs || target.checklist.jeeMainPyqs,
+    revision1: oldChecklist.revision1 || target.checklist.revision1,
+    revision2: oldChecklist.revision2 || target.checklist.revision2,
+    revision3: oldChecklist.revision3 || target.checklist.revision3,
+  };
+  return {
+    ...target,
+    checklist,
+    customChecklist: { ...target.customChecklist, ...old.customChecklist },
+    status: old.status === 'Completed' || (target.status === 'Not Started' && old.status === 'In Progress')
+      ? old.status
+      : target.status,
+    completionDate: old.completionDate ?? target.completionDate,
+    personalNotes: old.personalNotes || target.personalNotes,
+    lastRevisionDate: old.lastRevisionDate ?? target.lastRevisionDate,
+    nextRevisionDate: old.nextRevisionDate ?? target.nextRevisionDate,
+    revisionStages: Array.isArray(old.revisionStages) ? old.revisionStages : target.revisionStages,
+    customIntervals: old.customIntervals ?? target.customIntervals,
+  };
+}
+
+export function migrateDataToV3(parsed: Partial<JeeAppData>): JeeAppData {
   const fallback = createInitialAppData();
   const baseSettings: UserSettings = { ...fallback.settings, ...(parsed.settings || {}) };
   const rawChapters = Array.isArray(parsed.chapters) ? parsed.chapters : [];
@@ -96,10 +301,9 @@ export function migrateDataToV2(parsed: Partial<JeeAppData>): JeeAppData {
     ? { ...DEFAULT_TIMER_STATE, ...parsed.timer }
     : { ...DEFAULT_TIMER_STATE };
 
-  // Already migrated to JEE MAIN 2027 (schemaVersion >= 2): preserve user's syllabus edits verbatim
-  if ((parsed.schemaVersion ?? 1) >= 2 && rawChapters.length > 0) {
+  if ((parsed.schemaVersion ?? 1) >= 3 && rawChapters.length > 0) {
     return {
-      schemaVersion: parsed.schemaVersion ?? 2,
+      schemaVersion: parsed.schemaVersion ?? 3,
       lastUpdated: parsed.lastUpdated ?? fallback.lastUpdated,
       settings: baseSettings,
       chapters: normalizeChapters(rawChapters),
@@ -116,115 +320,120 @@ export function migrateDataToV2(parsed: Partial<JeeAppData>): JeeAppData {
     };
   }
 
-  // Migrate v1 -> v2: Replace syllabus with official JEE MAIN 2027 while preserving matching chapter records
   const norm = (s: string) => s.trim().toLowerCase();
   const freshChapters = createInitialChapters();
-  const idMap = new Map<string, string>();
-  const matchedOldIds = new Set<string>();
-
-  const migratedChapters: Chapter[] = freshChapters.map((newCh) => {
-    const targetName = norm(newCh.name);
-    const aliases = CHAPTER_MIGRATION_ALIASES[targetName] || [];
-
-    // 1. Exact subject + classLevel + name match
-    let oldMatch = rawChapters.find(
-      (old) =>
-        !matchedOldIds.has(old.id) &&
-        old.subject === newCh.subject &&
-        old.classLevel === newCh.classLevel &&
-        norm(old.name) === targetName
-    );
-    // 2. Exact subject + name match (any class)
-    if (!oldMatch) {
-      oldMatch = rawChapters.find(
-        (old) =>
-          !matchedOldIds.has(old.id) &&
-          old.subject === newCh.subject &&
-          norm(old.name) === targetName
-      );
-    }
-    // 3. Safe alias match within same subject + classLevel
-    if (!oldMatch && aliases.length > 0) {
-      oldMatch = rawChapters.find(
-        (old) =>
-          !matchedOldIds.has(old.id) &&
-          old.subject === newCh.subject &&
-          old.classLevel === newCh.classLevel &&
-          aliases.includes(norm(old.name))
-      );
-    }
-
-    if (!oldMatch) return newCh;
-
-    matchedOldIds.add(oldMatch.id);
-    idMap.set(oldMatch.id, newCh.id);
-
-    const migratedChecklist = normalizeChecklist(oldMatch.checklist);
-    const completedCount = Object.values(migratedChecklist).filter(Boolean).length;
-    let nextStatus = oldMatch.status;
-    if (completedCount === 9) {
-      nextStatus = 'Completed';
-    } else if (oldMatch.status === 'Completed' && completedCount < 9) {
-      nextStatus = oldMatch.status;
-    }
-
-    return {
-      ...newCh,
-      checklist: migratedChecklist,
-      status: nextStatus,
-      completionDate: oldMatch.completionDate ?? null,
-      personalNotes: oldMatch.personalNotes ?? '',
-      lastRevisionDate: oldMatch.lastRevisionDate ?? null,
-      nextRevisionDate: oldMatch.nextRevisionDate ?? null,
-      revisionStages: Array.isArray(oldMatch.revisionStages)
-        ? oldMatch.revisionStages
-        : newCh.revisionStages,
-      customIntervals: oldMatch.customIntervals,
-    };
-  });
-
-  // Preserve any user-created custom chapters that do not duplicate the new syllabus
+  const migratedById = new Map(freshChapters.map((chapter) => [chapter.id, chapter]));
+  const oldChapterTargets = new Map<string, Chapter[]>();
+  const legacyChapterById = new Map(rawChapters.map((chapter) => [chapter.id, chapter]));
+  const customChapters: Chapter[] = [];
   const existingKeys = new Set(
-    migratedChapters.map((c) => `${c.subject}::${c.classLevel}::${norm(c.name)}`)
+    freshChapters.map((chapter) => `${chapter.subject}::${chapter.classLevel}::${norm(chapter.name)}`),
   );
+
   rawChapters.forEach((old) => {
-    if (old.isCustom && !matchedOldIds.has(old.id)) {
+    const targetNames = migrationTargetNames(old, freshChapters);
+    const targets = targetNames
+      .map((name) =>
+        freshChapters.find(
+          (chapter) => chapter.subject === old.subject && norm(chapter.name) === norm(name),
+        ),
+      )
+      .filter((chapter): chapter is Chapter => Boolean(chapter));
+
+    if (old.isCustom && targets.length === 0) {
+      const normalizedCustom = normalizeChapters([old])[0];
       const key = `${old.subject}::${old.classLevel}::${norm(old.name)}`;
       if (!existingKeys.has(key)) {
         existingKeys.add(key);
-        migratedChapters.push({
-          ...old,
-          checklist: normalizeChecklist(old.checklist),
-        });
+        customChapters.push(normalizedCustom);
+        oldChapterTargets.set(old.id, [normalizedCustom]);
+      }
+      return;
+    }
+
+    if (targets.length > 0) {
+      oldChapterTargets.set(old.id, targets);
+      targets.forEach((target) => {
+        const current = migratedById.get(target.id) || target;
+        migratedById.set(target.id, copyChapterProgress(current, old));
+      });
+    } else {
+      const preserved = { ...normalizeChapters([old])[0], isCustom: true };
+      const key = `${old.subject}::${old.classLevel}::${norm(old.name)}`;
+      const existing = migratedChapters.find(
+        (chapter) =>
+          chapter.subject === old.subject &&
+          chapter.classLevel === old.classLevel &&
+          norm(chapter.name) === norm(old.name),
+      );
+      if (existing) {
+        oldChapterTargets.set(old.id, [existing]);
+      } else {
+        existingKeys.add(key);
+        customChapters.push(preserved);
+        oldChapterTargets.set(old.id, [preserved]);
       }
     }
   });
 
-  const remapId = (id: string | null) => (id ? idMap.get(id) ?? id : null);
+  const migratedChapters = [
+    ...freshChapters.map((chapter) => migratedById.get(chapter.id) || chapter),
+    ...customChapters,
+  ];
 
-  const migratedSettings: UserSettings = {
-    ...baseSettings,
-    syllabusVersion:
-      !baseSettings.syllabusVersion ||
-      baseSettings.syllabusVersion.includes('2026-27 Official')
-        ? 'JEE MAIN 2027'
-        : baseSettings.syllabusVersion,
+  const resolveChapterReference = (
+    chapterId: string | null,
+    context: string,
+  ): Chapter | undefined => {
+    if (!chapterId) return undefined;
+    const targets = oldChapterTargets.get(chapterId);
+    if (!targets) return undefined;
+    const old = legacyChapterById.get(chapterId);
+    if (old?.isCustom && targets[0]?.id === old.id) return targets[0];
+    return chooseMigrationTarget(targets, context);
   };
+  const remapRecords = <T extends { chapterId: string | null; chapterName: string }>(
+    records: T[],
+    getContext: (record: T) => string,
+  ): T[] =>
+    records.map((record) => {
+      const target = resolveChapterReference(record.chapterId, getContext(record));
+      return target
+        ? { ...record, chapterId: target.id, chapterName: target.name }
+        : record;
+    });
+
+  const remapSingleChapterId = (chapterId: string | null, context: string) =>
+    resolveChapterReference(chapterId, context)?.id ?? chapterId;
+
+  const knownOldDefaultVersions = new Set([
+    'JEE MAIN 2027',
+    'JEE MAIN 2026',
+    '2026-27 OFFICIAL JEE SYLLABUS',
+  ]);
+  const migratedSyllabusVersion = knownOldDefaultVersions.has(
+    baseSettings.syllabusVersion.trim().toUpperCase(),
+  )
+    ? SYLLABUS_SOURCE_VERSION.label
+    : baseSettings.syllabusVersion;
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     lastUpdated: parsed.lastUpdated ?? fallback.lastUpdated,
-    settings: migratedSettings,
+    settings: { ...baseSettings, syllabusVersion: migratedSyllabusVersion },
     chapters: migratedChapters,
-    sessions: rawSessions.map((s) => ({ ...s, chapterId: remapId(s.chapterId) })),
-    tasks: rawTasks.map((t) => ({ ...t, chapterId: remapId(t.chapterId) })),
-    backlog: rawBacklog.map((b) => ({ ...b, chapterId: remapId(b.chapterId) })),
+    sessions: remapRecords(rawSessions, (record) => `${record.topic} ${record.notes}`),
+    tasks: remapRecords(rawTasks, (record) => record.title),
+    backlog: remapRecords(rawBacklog, (record) => `${record.lectureTitle} ${record.lectureNumber}`),
     mockTests: rawMockTests,
     habits: rawHabits,
     events: rawEvents,
-    notes: rawNotes.map((n) => ({ ...n, chapterId: remapId(n.chapterId) })),
-    resources: rawResources.map((r) => ({ ...r, chapterId: remapId(r.chapterId) })),
-    timer: { ...rawTimer, chapterId: remapId(rawTimer.chapterId) },
+    notes: remapRecords(rawNotes, (record) => `${record.title} ${record.content}`),
+    resources: remapRecords(rawResources, (record) => `${record.title} ${record.category}`),
+    timer: {
+      ...rawTimer,
+      chapterId: remapSingleChapterId(rawTimer.chapterId, rawTimer.topic),
+    },
     customChecklistColumns: rawCustomCols,
   };
 }
@@ -236,7 +445,7 @@ function loadFromStorage(): JeeAppData {
       return createInitialAppData();
     }
     const parsed = JSON.parse(raw) as Partial<JeeAppData>;
-    return migrateDataToV2(parsed);
+    return migrateDataToV3(parsed);
   } catch {
     return createInitialAppData();
   }
@@ -263,7 +472,9 @@ interface AppContextValue {
     name: string;
     subject: Subject;
     classLevel: '11' | '12';
-    examCoverage: Chapter['examCoverage'];
+    jeeMain?: boolean;
+    jeeAdvanced?: boolean;
+    isExtended?: boolean;
     examSpecificNote?: string;
   }) => { ok: boolean; error?: string };
   deleteChapter: (chapterId: string) => void;
@@ -573,7 +784,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: string;
       subject: Subject;
       classLevel: '11' | '12';
-      examCoverage: Chapter['examCoverage'];
+      jeeMain?: boolean;
+      jeeAdvanced?: boolean;
+      isExtended?: boolean;
       examSpecificNote?: string;
     }) => {
       const trimmed = input.name.trim();
@@ -595,7 +808,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         name: trimmed,
         subject: input.subject,
         classLevel: input.classLevel,
-        examCoverage: input.examCoverage,
+        jeeMain: input.jeeMain ?? false,
+        jeeAdvanced: input.jeeAdvanced ?? false,
+        isExtended:
+          input.isExtended ??
+          (!(input.jeeMain ?? false) && !(input.jeeAdvanced ?? false)),
+        includeInMockExams: true,
         examSpecificNote: input.examSpecificNote?.trim() || '',
         isCustom: true,
         checklist: DEFAULT_CHECKLIST(),
@@ -1175,7 +1393,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const importAppData = useCallback(
     (newData: JeeAppData) => {
-      setData(migrateDataToV2(newData));
+      setData(migrateDataToV3(newData));
       showToast('Backup restored successfully');
     },
     [showToast]

@@ -31,7 +31,10 @@ export interface Chapter {
   name: string;
   subject: Subject;
   classLevel: ClassLevel;
-  examCoverage: ExamCoverage;
+  jeeMain: boolean;
+  jeeAdvanced: boolean;
+  isExtended: boolean;
+  includeInMockExams: boolean;
   examSpecificNote: string;
   isCustom: boolean;
   checklist: ChapterChecklist;
