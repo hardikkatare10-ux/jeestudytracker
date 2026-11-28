@@ -80,10 +80,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!collapsed && (
               <div className="min-w-0">
                 <div className="font-display text-sm font-bold tracking-tight text-slate-900 truncate">
-                  JEE COMMAND CENTER
+                  Mission IIT-JEE
                 </div>
                 <div className="text-[10px] font-medium tracking-wider text-slate-500 truncate">
-                  PLAN. TRACK. REVISE. CONQUER.
+                  You deserve the best version of yourself. Let's Get Started!
                 </div>
               </div>
             )}
