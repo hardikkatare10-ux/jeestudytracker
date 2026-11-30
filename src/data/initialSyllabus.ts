@@ -86,6 +86,7 @@ export function createDefaultHabits(): Habit[] {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   studentName: 'JEE Aspirant',
+  parentConnect: null,
   targetExamYear: '2027',
   dailyStudyTargetHours: 8,
   weeklyStudyTargetHours: 56,

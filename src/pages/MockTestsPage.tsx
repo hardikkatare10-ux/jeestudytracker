@@ -264,14 +264,14 @@ export const MockTestsPage: React.FC = () => {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData} margin={{ top: 5, right: 10, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                    <Tooltip contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Line yAxisId="left" type="monotone" dataKey="total" name="Total Marks" stroke="#2563EB" strokeWidth={2.5} dot={{ r: 3.5 }} />
-                    <Line yAxisId="right" type="monotone" dataKey="accuracy" name="Accuracy %" stroke="#16A34A" strokeWidth={2} dot={{ r: 3 }} />
+                    <Line yAxisId="left" type="monotone" dataKey="total" name="Total Marks" stroke="var(--app-accent)" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                    <Line yAxisId="right" type="monotone" dataKey="accuracy" name="Accuracy %" stroke="var(--app-success)" strokeWidth={2} dot={{ r: 3 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -283,14 +283,14 @@ export const MockTestsPage: React.FC = () => {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 5, right: 10, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                    <YAxis tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                    <Tooltip contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar dataKey="Physics" fill="#2563EB" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="Chemistry" fill="#0D9488" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="Mathematics" fill="#D97706" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="Physics" fill="var(--app-accent)" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="Chemistry" fill="var(--app-chart-secondary)" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="Mathematics" fill="var(--app-chart-tertiary)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

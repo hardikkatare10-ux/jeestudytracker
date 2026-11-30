@@ -23,8 +23,10 @@ import {
   BookOpen,
   ArrowRight,
   Bell,
+  MessageCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ParentConnectReportModal } from '../components/ParentConnectReportModal';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import {
   getStudyHoursStats,
@@ -42,9 +44,9 @@ import {
 } from '../components/modals/QuickActionModals';
 
 const SUBJECT_COLORS: Record<string, string> = {
-  Physics: '#2563EB',
-  Chemistry: '#0D9488',
-  Mathematics: '#D97706',
+  Physics: 'var(--app-accent)',
+  Chemistry: 'var(--app-chart-secondary)',
+  Mathematics: 'var(--app-chart-tertiary)',
 };
 
 export const DashboardPage: React.FC = () => {
@@ -56,6 +58,7 @@ export const DashboardPage: React.FC = () => {
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
   const [mockModalOpen, setMockModalOpen] = useState(false);
+  const [parentReportOpen, setParentReportOpen] = useState(false);
 
   const studyStats = useMemo(() => getStudyHoursStats(data.sessions, today), [data.sessions, today]);
   const syllabusStats = useMemo(
@@ -228,6 +231,14 @@ export const DashboardPage: React.FC = () => {
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Add Mock Test</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setParentReportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Share Daily Report</span>
             </button>
           </div>
         </div>
@@ -455,15 +466,15 @@ export const DashboardPage: React.FC = () => {
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyChartData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} unit="h" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="h" />
                   <Tooltip
-                    contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }}
+                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="actual" name="Actual (hrs)" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="target" name="Daily Target (hrs)" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual" name="Actual (hrs)" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="target" name="Daily Target (hrs)" fill="var(--app-border)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -480,17 +491,17 @@ export const DashboardPage: React.FC = () => {
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={dailyTrendData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#64748B' }} unit="%" domain={[0, 100]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
+                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="%" domain={[0, 100]} />
                   <Tooltip
                     formatter={(val, name) => String(name).includes('Productivity') ? `${val ?? 0}%` : formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))}
-                    contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }}
+                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line yAxisId="left" type="monotone" dataKey="hours" name="Hours" stroke="#2563EB" strokeWidth={2} dot={{ r: 3 }} />
-                  <Line yAxisId="right" type="monotone" dataKey="productivity" name="Productivity %" stroke="#16A34A" strokeWidth={2} dot={{ r: 2 }} />
+                  <Line yAxisId="left" type="monotone" dataKey="hours" name="Hours" stroke="var(--app-accent)" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line yAxisId="right" type="monotone" dataKey="productivity" name="Productivity %" stroke="var(--app-success)" strokeWidth={2} dot={{ r: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -527,7 +538,7 @@ export const DashboardPage: React.FC = () => {
                         paddingAngle={2}
                       >
                         {subjectDistributionData.map((entry) => (
-                          <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || '#2563EB'} />
+                          <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || 'var(--app-accent)'} />
                         ))}
                       </Pie>
                       <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} />
@@ -555,14 +566,14 @@ export const DashboardPage: React.FC = () => {
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chapterCompletionData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748B' }} unit="%" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="%" />
                   <Tooltip
                     formatter={(val) => [`${val ?? 0}%`, 'Completion']}
-                    contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }}
+                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
                   />
-                  <Bar dataKey="percent" name="Completion %" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="percent" name="Completion %" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -575,6 +586,7 @@ export const DashboardPage: React.FC = () => {
       <QuickTaskModal open={taskModalOpen} onClose={() => setTaskModalOpen(false)} />
       <ScheduleRevisionModal open={revisionModalOpen} onClose={() => setRevisionModalOpen(false)} />
       <QuickMockTestModal open={mockModalOpen} onClose={() => setMockModalOpen(false)} />
+      <ParentConnectReportModal open={parentReportOpen} onClose={() => setParentReportOpen(false)} />
     </div>
   );
 };

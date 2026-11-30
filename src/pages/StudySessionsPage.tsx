@@ -273,7 +273,7 @@ export const StudySessionsPage: React.FC = () => {
                       studyType: data.timer.studyType,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-start inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <Play className="w-4 h-4" />
                   <span>Start Timer</span>
@@ -284,7 +284,7 @@ export const StudySessionsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={pauseTimer}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-pause inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <Pause className="w-4 h-4" />
                   <span>Pause</span>
@@ -295,7 +295,7 @@ export const StudySessionsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={resumeTimer}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-start inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
                 >
                   <Play className="w-4 h-4" />
                   <span>Resume</span>
@@ -311,7 +311,7 @@ export const StudySessionsPage: React.FC = () => {
                       setStopNotes('');
                       setStopModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap"
+                    className="timer-save inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
                   >
                     <Square className="w-4 h-4" />
                     <span>Stop &amp; Save</span>
@@ -319,7 +319,7 @@ export const StudySessionsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => requestConfirm({ title: 'Reset Stopwatch', message: 'Discard the elapsed active stopwatch time? This cannot be undone.', confirmLabel: 'Reset Stopwatch', danger: true, onConfirm: discardTimer })}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap"
+                    className="timer-reset inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap"
                     title="Discard active timer"
                   >
                     <RotateCcw className="w-4 h-4" />

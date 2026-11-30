@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { Download, Upload, RotateCcw, Save, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, Upload, RotateCcw, Save, Check, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { validateImportedData } from '../utils/calculations';
 import { getTodayStr } from '../utils/dateUtils';
+import { isParentConnectConfigured, normalizeIndianMobile } from '../utils/parentConnect';
 
 export const SettingsPage: React.FC = () => {
   const { data, updateSettings, importAppData, resetAppData, requestConfirm, showToast } = useApp();
@@ -18,11 +19,63 @@ export const SettingsPage: React.FC = () => {
     data.settings.revisionIntervals
   );
   const [importError, setImportError] = useState('');
+  const [parentStudentName, setParentStudentName] = useState(data.settings.parentConnect?.studentName || '');
+  const [studentMobile, setStudentMobile] = useState(data.settings.parentConnect?.studentMobile || '');
+  const [parentName, setParentName] = useState(data.settings.parentConnect?.parentName || '');
+  const [parentWhatsAppMobile, setParentWhatsAppMobile] = useState(data.settings.parentConnect?.parentWhatsAppMobile || '');
+  const parentConnectConfigured = isParentConnectConfigured(data.settings.parentConnect);
+
+  useEffect(() => {
+    const details = data.settings.parentConnect;
+    setParentStudentName(details?.studentName || '');
+    setStudentMobile(details?.studentMobile || '');
+    setParentName(details?.parentName || '');
+    setParentWhatsAppMobile(details?.parentWhatsAppMobile || '');
+  }, [data.settings.parentConnect]);
+
+  const handleSaveParentConnect = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!parentStudentName.trim() || !parentName.trim()) {
+      showToast('Enter both the student and parent names.', 'error');
+      return;
+    }
+    const normalizedStudentMobile = normalizeIndianMobile(studentMobile);
+    const normalizedParentMobile = normalizeIndianMobile(parentWhatsAppMobile);
+    if (!normalizedStudentMobile || !normalizedParentMobile) {
+      showToast('Enter valid Indian mobile numbers (10 digits, beginning with 6–9).', 'error');
+      return;
+    }
+
+    updateSettings({
+      parentConnect: {
+        studentName: parentStudentName.trim(),
+        studentMobile: normalizedStudentMobile,
+        parentName: parentName.trim(),
+        parentWhatsAppMobile: normalizedParentMobile,
+      },
+    });
+  };
+
+  const handleDeleteParentConnect = () => {
+    requestConfirm({
+      title: 'Delete Parent Connect details',
+      message: 'Remove the saved student and parent contact details from this browser?',
+      confirmLabel: 'Delete Details',
+      danger: true,
+      onConfirm: () => {
+        updateSettings({ parentConnect: null });
+        setParentStudentName('');
+        setStudentMobile('');
+        setParentName('');
+        setParentWhatsAppMobile('');
+      },
+    });
+  };
   const themes = [
-    { id: 'light', title: 'Light Mode', bg: '#ffffff', surface: '#f1f5f9', accent: '#2563eb' },
-    { id: 'dark', title: 'Dark Mode', bg: '#111827', surface: '#1f2937', accent: '#60a5fa' },
-    { id: 'blue-dark', title: 'Blue Dark Mode', bg: '#0b1730', surface: '#12264a', accent: '#38bdf8' },
-    { id: 'blue-light', title: 'Blue Light Mode', bg: '#eaf4ff', surface: '#d6eaff', accent: '#1d4ed8' },
+    { id: 'light', title: 'Light Mode' },
+    { id: 'dark', title: 'Dark Mode' },
+    { id: 'blue-dark', title: 'Blue Dark Mode' },
+    { id: 'blue-light', title: 'Blue Light Mode' },
   ] as const;
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -117,8 +170,8 @@ export const SettingsPage: React.FC = () => {
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div><h2 className="text-base font-semibold text-slate-900">Theme Settings</h2><p className="text-xs text-slate-500 mt-0.5">Choose a color theme. It applies immediately and is saved in your browser.</p></div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {themes.map((theme) => <button key={theme.id} type="button" onClick={() => updateSettings({ theme: theme.id })} aria-pressed={(data.settings.theme || 'light') === theme.id} className={`text-left rounded-xl border-2 p-2 transition ${((data.settings.theme || 'light') === theme.id) ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-400'}`}>
-            <div className="h-16 rounded-lg p-2 flex gap-1.5" style={{ background: theme.bg }}><div className="w-1/4 rounded" style={{ background: theme.surface }} /><div className="flex-1 space-y-1.5"><div className="h-2 rounded" style={{ background: theme.surface }} /><div className="h-6 rounded" style={{ background: theme.surface }} /><div className="h-1.5 w-1/2 rounded" style={{ background: theme.accent }} /></div></div>
+          {themes.map((theme) => <button key={theme.id} type="button" onClick={() => updateSettings({ theme: theme.id })} aria-pressed={(data.settings.theme || 'light') === theme.id} className={`theme-choice text-left rounded-xl border-2 p-2 transition ${((data.settings.theme || 'light') === theme.id) ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-400'}`}>
+            <div data-theme={theme.id} className="theme-preview h-16 rounded-lg p-2 flex gap-1.5"><div className="theme-preview-surface w-1/4 rounded" /><div className="flex-1 space-y-1.5"><div className="theme-preview-surface h-2 rounded" /><div className="theme-preview-surface h-6 rounded" /><div className="theme-preview-accent h-1.5 w-1/2 rounded" /></div></div>
             <span className="mt-2 flex items-center justify-between text-xs font-medium text-slate-700">{theme.title}{(data.settings.theme || 'light') === theme.id && <Check className="w-3.5 h-3.5 text-blue-600" />}</span>
           </button>)}
         </div>
@@ -239,6 +292,90 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
       </form>
+
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Parent Connect</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Save contact details locally and review daily study reports before opening WhatsApp.
+            </p>
+          </div>
+          <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium ${parentConnectConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+            {parentConnectConfigured ? 'Configured' : 'Not configured'}
+          </span>
+        </div>
+
+        <form onSubmit={handleSaveParentConnect} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block text-xs font-medium text-slate-700">
+              Student&apos;s name
+              <input
+                type="text"
+                required
+                autoComplete="name"
+                value={parentStudentName}
+                onChange={(event) => setParentStudentName(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-medium text-slate-700">
+              Student&apos;s mobile number
+              <input
+                type="tel"
+                required
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="+91 9876543210"
+                value={studentMobile}
+                onChange={(event) => setStudentMobile(event.target.value)}
+                aria-describedby="parent-connect-phone-help"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-medium text-slate-700">
+              Parent&apos;s name
+              <input
+                type="text"
+                required
+                autoComplete="name"
+                value={parentName}
+                onChange={(event) => setParentName(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-medium text-slate-700">
+              Parent&apos;s WhatsApp mobile number
+              <input
+                type="tel"
+                required
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="+91 9876543210"
+                value={parentWhatsAppMobile}
+                onChange={(event) => setParentWhatsAppMobile(event.target.value)}
+                aria-describedby="parent-connect-phone-help"
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+          <p id="parent-connect-phone-help" className="text-xs text-slate-500">
+            Use a valid Indian mobile number (10 digits beginning with 6–9; +91 is optional). Details are stored only in this browser.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700">
+              <Save className="h-4 w-4" />
+              {parentConnectConfigured ? 'Save Changes' : 'Save Parent Connect'}
+            </button>
+            {parentConnectConfigured && (
+              <button type="button" onClick={handleDeleteParentConnect} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50">
+                <Trash2 className="h-4 w-4" />
+                Delete Details
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
 
       {/* Local Data Backup, Restore & Reset */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">

@@ -29,7 +29,7 @@ const AppShell: React.FC = () => {
   const [quickStudyOpen, setQuickStudyOpen] = useState(false);
 
   return (
-    <div data-theme={data.settings.theme || 'light'} className="min-h-screen bg-[#F1F5F9] text-[#0F172A] flex overflow-x-hidden theme-root">
+    <div data-theme={data.settings.theme || 'light'} className="min-h-screen flex overflow-x-hidden theme-root">
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}

@@ -55,7 +55,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu, onQuickLogStud
             <button
               type="button"
               onClick={data.timer.status === 'running' ? pauseTimer : resumeTimer}
-              className="p-1 text-blue-700 hover:bg-blue-100 rounded transition-colors"
+              className={`p-1 rounded transition-colors ${data.timer.status === 'running' ? 'timer-pause' : 'timer-start'}`}
               aria-label={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
               title={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
             >

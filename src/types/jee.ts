@@ -183,6 +183,7 @@ export interface ResourceLink {
 
 export interface UserSettings {
   studentName: string;
+  parentConnect: ParentConnectDetails | null;
   targetExamYear: string;
   dailyStudyTargetHours: number;
   weeklyStudyTargetHours: number;
@@ -190,6 +191,13 @@ export interface UserSettings {
   revisionIntervals: [number, number, number, number, number];
   syllabusVersion: string;
   theme: 'light' | 'dark' | 'blue-dark' | 'blue-light';
+}
+
+export interface ParentConnectDetails {
+  studentName: string;
+  studentMobile: string;
+  parentName: string;
+  parentWhatsAppMobile: string;
 }
 
 export interface JeeAppData {

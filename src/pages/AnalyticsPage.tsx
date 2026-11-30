@@ -37,9 +37,9 @@ import { ProgressBar } from '../components/ui/ProgressBar';
 type DatePreset = '7d' | '30d' | '90d' | 'all' | 'custom';
 
 const SUBJECT_COLORS: Record<string, string> = {
-  Physics: '#2563EB',
-  Chemistry: '#0D9488',
-  Mathematics: '#D97706',
+  Physics: 'var(--app-accent)',
+  Chemistry: 'var(--app-chart-secondary)',
+  Mathematics: 'var(--app-chart-tertiary)',
 };
 
 export const AnalyticsPage: React.FC = () => {
@@ -303,11 +303,11 @@ export const AnalyticsPage: React.FC = () => {
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyTrends} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
-                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
-                  <Bar dataKey="hours" name="Study Hours" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="week" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--app-muted)' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
+                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
+                  <Bar dataKey="hours" name="Study Hours" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -326,11 +326,11 @@ export const AnalyticsPage: React.FC = () => {
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monthlyTrends} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
-                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
-                  <Area type="monotone" dataKey="hours" name="Hours" stroke="#2563EB" fill="#DBEAFE" strokeWidth={2} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--app-muted)' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
+                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
+                  <Area type="monotone" dataKey="hours" name="Hours" stroke="var(--app-accent)" fill="var(--app-accent-soft)" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -360,7 +360,7 @@ export const AnalyticsPage: React.FC = () => {
                     paddingAngle={2}
                   >
                     {subjectDist.map((entry) => (
-                      <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || '#2563EB'} />
+                      <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || 'var(--app-accent)'} />
                     ))}
                   </Pie>
                   <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} />
@@ -406,12 +406,12 @@ export const AnalyticsPage: React.FC = () => {
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chapterTrendData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line type="monotone" dataKey="cumulative" name="Cumulative Completed" stroke="#16A34A" strokeWidth={2} />
+                  <Line type="monotone" dataKey="cumulative" name="Cumulative Completed" stroke="var(--app-success)" strokeWidth={2} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -437,14 +437,14 @@ export const AnalyticsPage: React.FC = () => {
                   }))}
                   margin={{ top: 5, right: 10, left: -16, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line yAxisId="left" type="monotone" dataKey="marks" name="Total Marks" stroke="#2563EB" strokeWidth={2} />
-                  <Line yAxisId="right" type="monotone" dataKey="accuracy" name="Accuracy %" stroke="#16A34A" strokeWidth={2} />
+                  <Line yAxisId="left" type="monotone" dataKey="marks" name="Total Marks" stroke="var(--app-accent)" strokeWidth={2} />
+                  <Line yAxisId="right" type="monotone" dataKey="accuracy" name="Accuracy %" stroke="var(--app-success)" strokeWidth={2} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -459,11 +459,11 @@ export const AnalyticsPage: React.FC = () => {
         <div className="h-60 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={habitConsistency.chartData} margin={{ top: 5, right: 10, left: -16, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} interval={0} angle={-12} textAnchor="end" />
-              <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#64748B' }} />
-              <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
-              <Bar dataKey="consistency" name="7-Day Consistency %" fill="#2563EB" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--app-muted)' }} interval={0} angle={-12} textAnchor="end" />
+              <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
+              <Tooltip contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }} />
+              <Bar dataKey="consistency" name="7-Day Consistency %" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
