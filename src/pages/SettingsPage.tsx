@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, Upload, RotateCcw, Save } from 'lucide-react';
+import { Download, Upload, RotateCcw, Save, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { validateImportedData } from '../utils/calculations';
 import { getTodayStr } from '../utils/dateUtils';
@@ -18,6 +18,12 @@ export const SettingsPage: React.FC = () => {
     data.settings.revisionIntervals
   );
   const [importError, setImportError] = useState('');
+  const themes = [
+    { id: 'light', title: 'Light Mode', bg: '#ffffff', surface: '#f1f5f9', accent: '#2563eb' },
+    { id: 'dark', title: 'Dark Mode', bg: '#111827', surface: '#1f2937', accent: '#60a5fa' },
+    { id: 'blue-dark', title: 'Blue Dark Mode', bg: '#0b1730', surface: '#12264a', accent: '#38bdf8' },
+    { id: 'blue-light', title: 'Blue Light Mode', bg: '#eaf4ff', surface: '#d6eaff', accent: '#1d4ed8' },
+  ] as const;
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,6 +114,15 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl space-y-6">
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div><h2 className="text-base font-semibold text-slate-900">Theme Settings</h2><p className="text-xs text-slate-500 mt-0.5">Choose a color theme. It applies immediately and is saved in your browser.</p></div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {themes.map((theme) => <button key={theme.id} type="button" onClick={() => updateSettings({ theme: theme.id })} aria-pressed={(data.settings.theme || 'light') === theme.id} className={`text-left rounded-xl border-2 p-2 transition ${((data.settings.theme || 'light') === theme.id) ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-400'}`}>
+            <div className="h-16 rounded-lg p-2 flex gap-1.5" style={{ background: theme.bg }}><div className="w-1/4 rounded" style={{ background: theme.surface }} /><div className="flex-1 space-y-1.5"><div className="h-2 rounded" style={{ background: theme.surface }} /><div className="h-6 rounded" style={{ background: theme.surface }} /><div className="h-1.5 w-1/2 rounded" style={{ background: theme.accent }} /></div></div>
+            <span className="mt-2 flex items-center justify-between text-xs font-medium text-slate-700">{theme.title}{(data.settings.theme || 'light') === theme.id && <Check className="w-3.5 h-3.5 text-blue-600" />}</span>
+          </button>)}
+        </div>
+      </section>
       {/* Profile & Academic Targets */}
       <form
         onSubmit={handleSaveProfile}

@@ -33,7 +33,7 @@ import {
   getTodayProductivityPercent,
   getRevisionBuckets,
 } from '../utils/calculations';
-import { formatShortDate, getLastNDays, getTodayStr, getWeekDates } from '../utils/dateUtils';
+import { formatMinutesToHours, formatShortDate, formatStudyHours, getLastNDays, getTotalSessionMinutes, getTodayStr, getWeekDates } from '../utils/dateUtils';
 import {
   QuickMockTestModal,
   QuickTaskModal,
@@ -87,12 +87,10 @@ export const DashboardPage: React.FC = () => {
   const weeklyChartData = useMemo(() => {
     const weekDates = getWeekDates(today);
     return weekDates.map((d) => {
-      const mins = data.sessions
-        .filter((s) => s.date === d)
-        .reduce((sum, s) => sum + s.durationMinutes, 0);
+      const mins = getTotalSessionMinutes(data.sessions.filter((s) => s.date === d));
       return {
         day: formatShortDate(d),
-        actual: Number((mins / 60).toFixed(2)),
+        actual: mins / 60,
         target: targetHours,
       };
     });
@@ -103,11 +101,11 @@ export const DashboardPage: React.FC = () => {
     const days = getLastNDays(14, today);
     return days.map((d) => {
       const daySessions = data.sessions.filter((s) => s.date === d);
-      const mins = daySessions.reduce((sum, s) => sum + s.durationMinutes, 0);
+      const mins = getTotalSessionMinutes(daySessions);
       const dayProd = getTodayProductivityPercent(data.sessions, data.tasks, data.settings, d);
       return {
         date: formatShortDate(d),
-        hours: Number((mins / 60).toFixed(2)),
+        hours: mins / 60,
         productivity: dayProd,
       };
     });
@@ -118,10 +116,10 @@ export const DashboardPage: React.FC = () => {
     return (['Physics', 'Chemistry', 'Mathematics'] as const)
       .map((subj) => ({
         name: subj,
-        hours: studyStats.subjectHours[subj],
+        hours: getTotalSessionMinutes(data.sessions.filter((s) => s.subject === subj)) / 60,
       }))
       .filter((x) => x.hours > 0);
-  }, [studyStats]);
+  }, [data.sessions]);
 
   // Chapter completion chart
   const chapterCompletionData = useMemo(() => {
@@ -245,17 +243,17 @@ export const DashboardPage: React.FC = () => {
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="text-xs font-medium text-slate-500">Today&apos;s Study Target</div>
             <div className="mt-1.5 text-2xl font-mono tabular-nums font-bold text-slate-900">
-              {targetHours}h
+              {formatStudyHours(targetHours)}
             </div>
             <div className="mt-1 text-xs text-slate-500">
-              Weekly target: {data.settings.weeklyStudyTargetHours}h
+              Weekly target: {formatStudyHours(data.settings.weeklyStudyTargetHours)}
             </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="text-xs font-medium text-slate-500">Actual Study Hours</div>
             <div className="mt-1.5 text-2xl font-mono tabular-nums font-bold text-blue-600">
-              {studyStats.todayHours}h
+              {formatMinutesToHours(studyStats.todayMinutes)}
             </div>
             <div className="mt-2">
               <ProgressBar
@@ -269,7 +267,7 @@ export const DashboardPage: React.FC = () => {
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="text-xs font-medium text-slate-500">Remaining Study Hours</div>
             <div className="mt-1.5 text-2xl font-mono tabular-nums font-bold text-slate-900">
-              {remainingHours}h
+              {formatMinutesToHours(Math.floor(remainingHours * 60))}
             </div>
             <div className="mt-1 text-xs text-slate-500">
               {remainingHours === 0 && studyStats.todayHours > 0 ? 'Daily target reached' : 'Left for today'}
@@ -432,7 +430,7 @@ export const DashboardPage: React.FC = () => {
           <div>
             <h2 className="text-base font-semibold text-slate-900">Study Analytics</h2>
             <p className="text-xs text-slate-500">
-              Weekly: {studyStats.weeklyHours}h · Monthly: {studyStats.monthlyHours}h · Average daily: {studyStats.avgDailyHours}h
+              Weekly: {formatMinutesToHours(studyStats.weeklyMinutes)} · Monthly: {formatMinutesToHours(studyStats.monthlyMinutes)} · Average daily: {formatMinutesToHours(Math.floor(getTotalSessionMinutes(data.sessions) / Math.max(1, studyStats.activeDays)))}
             </p>
           </div>
           <button
@@ -451,7 +449,7 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Weekly Target vs Actual Performance</h3>
-                <p className="text-xs text-slate-500">Hours studied this week ({studyStats.weeklyHours}h / {data.settings.weeklyStudyTargetHours}h)</p>
+                <p className="text-xs text-slate-500">Hours studied this week ({formatMinutesToHours(studyStats.weeklyMinutes)} / {formatStudyHours(data.settings.weeklyStudyTargetHours)})</p>
               </div>
             </div>
             <div className="h-60 w-full">
@@ -476,7 +474,7 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Daily Study Hours &amp; Productivity</h3>
-                <p className="text-xs text-slate-500">Last 14 days · Monthly total: {studyStats.monthlyHours}h</p>
+                <p className="text-xs text-slate-500">Last 14 days · Monthly total: {formatMinutesToHours(studyStats.monthlyMinutes)}</p>
               </div>
             </div>
             <div className="h-60 w-full">
@@ -484,9 +482,10 @@ export const DashboardPage: React.FC = () => {
                 <LineChart data={dailyTrendData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748B' }} unit="h" />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#64748B' }} unit="%" domain={[0, 100]} />
                   <Tooltip
+                    formatter={(val, name) => String(name).includes('Productivity') ? `${val ?? 0}%` : formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))}
                     contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
@@ -531,7 +530,7 @@ export const DashboardPage: React.FC = () => {
                           <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || '#2563EB'} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val) => `${val ?? 0} hrs`} />
+                      <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -540,7 +539,7 @@ export const DashboardPage: React.FC = () => {
                     <div key={subj} className="flex items-center justify-between text-xs">
                       <span className="font-medium text-slate-700">{subj}</span>
                       <span className="font-mono tabular-nums text-slate-900 font-semibold">
-                        {studyStats.subjectHours[subj]}h
+                        {formatMinutesToHours(getTotalSessionMinutes(data.sessions.filter(s => s.subject === subj)))}
                       </span>
                     </div>
                   ))}

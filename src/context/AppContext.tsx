@@ -27,7 +27,7 @@ import {
   TimerState,
   UserSettings,
 } from '../types/jee';
-import { addDays, generateId, getNowTimeStr, getTodayStr } from '../utils/dateUtils';
+import { addDays, generateId, getAccumulatedActiveSeconds, getNowTimeStr, getTodayStr } from '../utils/dateUtils';
 import { getChapterProgressState } from '../utils/calculations';
 
 const STORAGE_KEY = 'jee_command_center_v1';
@@ -565,11 +565,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [data.timer.status]);
 
   const elapsedTimerSeconds = (() => {
-    const t = data.timer;
-    if (t.status === 'idle') return 0;
-    if (t.status === 'paused' || !t.startedAtMs) return t.accumulatedSeconds;
-    const runningDelta = Math.max(0, Math.floor((nowTick - t.startedAtMs) / 1000));
-    return t.accumulatedSeconds + runningDelta;
+    return getAccumulatedActiveSeconds(data.timer, nowTick);
   })();
 
   const dismissToast = useCallback((id: string) => {
@@ -936,14 +932,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const now = Date.now();
     setData((prev) => {
       if (prev.timer.status !== 'running' || !prev.timer.startedAtMs) return prev;
-      const delta = Math.max(0, Math.floor((now - prev.timer.startedAtMs) / 1000));
       return {
         ...prev,
         timer: {
           ...prev.timer,
           status: 'paused',
           startedAtMs: null,
-          accumulatedSeconds: prev.timer.accumulatedSeconds + delta,
+          accumulatedSeconds: getAccumulatedActiveSeconds(prev.timer, now),
         },
       };
     });
@@ -978,12 +973,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const now = Date.now();
       setData((prev) => {
         const t = prev.timer;
-        const extra =
-          t.status === 'running' && t.startedAtMs
-            ? Math.max(0, Math.floor((now - t.startedAtMs) / 1000))
-            : 0;
-        const totalSecs = t.accumulatedSeconds + extra;
-        const durationMinutes = Math.max(1, Math.round(totalSecs / 60));
+        if (t.status === 'idle') return prev;
+        const totalSecs = getAccumulatedActiveSeconds(t, now);
+        const durationMinutes = Math.floor(totalSecs / 60);
         const chapter = prev.chapters.find((c) => c.id === t.chapterId);
 
         const newSession: StudySession = {
@@ -996,6 +988,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           startTime: t.sessionStartTimeStr || getNowTimeStr(),
           endTime: getNowTimeStr(),
           durationMinutes,
+          durationSeconds: totalSecs,
           studyType: t.studyType,
           productivityRating: rating,
           notes: notes.trim(),

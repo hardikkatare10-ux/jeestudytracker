@@ -22,6 +22,9 @@ import {
   formatShortDate,
   getStartOfWeekStr,
   getTodayStr,
+  formatMinutesToHours,
+  getSessionSeconds,
+  getTotalSessionMinutes,
 } from '../utils/dateUtils';
 import {
   getBacklogStats,
@@ -75,23 +78,18 @@ export const AnalyticsPage: React.FC = () => {
     [data.mockTests, dateRange]
   );
 
-  const totalHours = useMemo(() => {
-    const mins = filteredSessions.reduce((sum, s) => sum + s.durationMinutes, 0);
-    return Number((mins / 60).toFixed(2));
-  }, [filteredSessions]);
-
   // Weekly study trends
   const weeklyTrends = useMemo(() => {
     const map = new Map<string, number>();
     filteredSessions.forEach((s) => {
       const weekKey = getStartOfWeekStr(s.date);
-      map.set(weekKey, (map.get(weekKey) || 0) + s.durationMinutes);
+      map.set(weekKey, (map.get(weekKey) || 0) + getSessionSeconds(s));
     });
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([week, mins]) => ({
         week: `Wk ${formatShortDate(week)}`,
-        hours: Number((mins / 60).toFixed(2)),
+        hours: mins / 3600,
       }));
   }, [filteredSessions]);
 
@@ -100,13 +98,13 @@ export const AnalyticsPage: React.FC = () => {
     const map = new Map<string, number>();
     filteredSessions.forEach((s) => {
       const monthKey = s.date.slice(0, 7);
-      map.set(monthKey, (map.get(monthKey) || 0) + s.durationMinutes);
+      map.set(monthKey, (map.get(monthKey) || 0) + getSessionSeconds(s));
     });
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([month, mins]) => ({
         month,
-        hours: Number((mins / 60).toFixed(2)),
+        hours: mins / 3600,
       }));
   }, [filteredSessions]);
 
@@ -114,10 +112,10 @@ export const AnalyticsPage: React.FC = () => {
   const subjectDist = useMemo(() => {
     const counts: Record<string, number> = { Physics: 0, Chemistry: 0, Mathematics: 0 };
     filteredSessions.forEach((s) => {
-      counts[s.subject] = (counts[s.subject] || 0) + s.durationMinutes;
+      counts[s.subject] = (counts[s.subject] || 0) + getSessionSeconds(s);
     });
     return Object.entries(counts)
-      .map(([name, mins]) => ({ name, hours: Number((mins / 60).toFixed(2)) }))
+      .map(([name, seconds]) => ({ name, hours: seconds / 3600 }))
       .filter((x) => x.hours > 0);
   }, [filteredSessions]);
 
@@ -247,7 +245,7 @@ export const AnalyticsPage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-medium text-slate-500">Total Study Hours</div>
           <div className="mt-1 text-2xl font-mono tabular-nums font-bold text-blue-600">
-            {totalHours}h
+            {formatMinutesToHours(getTotalSessionMinutes(filteredSessions))}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">{filteredSessions.length} sessions</div>
         </div>
@@ -307,8 +305,8 @@ export const AnalyticsPage: React.FC = () => {
                 <BarChart data={weeklyTrends} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                   <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} unit="h" />
-                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
+                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
                   <Bar dataKey="hours" name="Study Hours" fill="#2563EB" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -330,8 +328,8 @@ export const AnalyticsPage: React.FC = () => {
                 <AreaChart data={monthlyTrends} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} unit="h" />
-                  <Tooltip contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
+                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} contentStyle={{ borderRadius: '8px', borderColor: '#E2E8F0', fontSize: '12px' }} />
                   <Area type="monotone" dataKey="hours" name="Hours" stroke="#2563EB" fill="#DBEAFE" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -365,7 +363,7 @@ export const AnalyticsPage: React.FC = () => {
                       <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || '#2563EB'} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(val) => `${val ?? 0} hrs`} />
+                  <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                 </PieChart>
               </ResponsiveContainer>

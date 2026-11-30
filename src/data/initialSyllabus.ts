@@ -92,6 +92,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   preferredSchedule: '06:00 – 22:30 (Morning Concept + Evening Problem Solving)',
   revisionIntervals: [1, 3, 7, 15, 30],
   syllabusVersion: SYLLABUS_SOURCE_VERSION.label,
+  theme: 'light',
 };
 
 export const DEFAULT_TIMER_STATE: TimerState = {

@@ -28,6 +28,27 @@
   }
 }
 
+/* Theme tokens are applied to the existing utility-based UI without changing its layout. */
+.theme-root { --app-bg: #F1F5F9; --app-surface: #FFFFFF; --app-surface-soft: #F8FAFC; --app-border: #E2E8F0; --app-ink: #0F172A; --app-muted: #64748B; --app-blue-soft: #EFF6FF; --app-blue-ink: #1D4ED8; color-scheme: light; background: var(--app-bg); color: var(--app-ink); }
+.theme-root[data-theme="dark"] { --app-bg:#111827; --app-surface:#1F2937; --app-surface-soft:#273449; --app-border:#374151; --app-ink:#F3F4F6; --app-muted:#AAB6C6; --app-blue-soft:#1E3A5F; --app-blue-ink:#93C5FD; color-scheme:dark; }
+.theme-root[data-theme="blue-dark"] { --app-bg:#0B1730; --app-surface:#12264A; --app-surface-soft:#19345D; --app-border:#29466F; --app-ink:#E7F0FF; --app-muted:#A9BEDD; --app-blue-soft:#173E70; --app-blue-ink:#7DD3FC; color-scheme:dark; }
+.theme-root[data-theme="blue-light"] { --app-bg:#EAF4FF; --app-surface:#F8FBFF; --app-surface-soft:#DCEEFF; --app-border:#B9D8F5; --app-ink:#102A4C; --app-muted:#496783; --app-blue-soft:#CFE6FF; --app-blue-ink:#174EA6; color-scheme:light; }
+.theme-root[data-theme] { transition: background-color .18s ease, color .18s ease; }
+.theme-root[data-theme] .bg-white, .theme-root[data-theme] .bg-white\/95 { background-color:var(--app-surface); }
+.theme-root[data-theme] .bg-slate-50, .theme-root[data-theme] .bg-slate-100, .theme-root[data-theme] .bg-\[\#F1F5F9\] { background-color:var(--app-surface-soft); }
+.theme-root[data-theme] .border-slate-100, .theme-root[data-theme] .border-slate-200, .theme-root[data-theme] .border-slate-300 { border-color:var(--app-border); }
+.theme-root[data-theme] .text-slate-900, .theme-root[data-theme] .text-slate-800, .theme-root[data-theme] .text-slate-700 { color:var(--app-ink); }
+.theme-root[data-theme] .text-slate-600, .theme-root[data-theme] .text-slate-500, .theme-root[data-theme] .text-slate-400 { color:var(--app-muted); }
+.theme-root[data-theme] .divide-slate-100 > :not(:last-child) { border-color:var(--app-border); }
+.theme-root[data-theme] .hover\:bg-slate-50:hover, .theme-root[data-theme] .hover\:bg-slate-100:hover, .theme-root[data-theme] .hover\:bg-slate-50\/70:hover { background-color:var(--app-surface-soft); }
+.theme-root[data-theme] .bg-blue-50 { background-color:var(--app-blue-soft); }
+.theme-root[data-theme] .text-blue-600, .theme-root[data-theme] .text-blue-700 { color:var(--app-blue-ink); }
+.theme-root[data-theme] input:not([type="checkbox"]), .theme-root[data-theme] textarea, .theme-root[data-theme] select { background-color:var(--app-surface); color:var(--app-ink); border-color:var(--app-border); }
+.theme-root[data-theme] input::placeholder, .theme-root[data-theme] textarea::placeholder { color:var(--app-muted); }
+.theme-root[data-theme] .bg-\[\#F1F5F9\] { background-color:var(--app-bg); }
+.theme-root[data-theme] .recharts-default-tooltip { background-color:var(--app-surface) !important; border-color:var(--app-border) !important; color:var(--app-ink); }
+.theme-root[data-theme] .recharts-tooltip-item, .theme-root[data-theme] .recharts-tooltip-label { color:var(--app-ink) !important; }
+
 @layer components {
   .primary-button {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700;

@@ -6,6 +6,7 @@ import { TopBar } from './components/layout/TopBar';
 import { ConfirmModal } from './components/ui/ConfirmModal';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { StudySessionModal } from './components/modals/QuickActionModals';
+import { useApp } from './context/AppContext';
 
 import { DashboardPage } from './pages/DashboardPage';
 import { SyllabusPage } from './pages/SyllabusPage';
@@ -22,12 +23,13 @@ import { NotesPage } from './pages/NotesPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const AppShell: React.FC = () => {
+  const { data } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [quickStudyOpen, setQuickStudyOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A] flex overflow-x-hidden">
+    <div data-theme={data.settings.theme || 'light'} className="min-h-screen bg-[#F1F5F9] text-[#0F172A] flex overflow-x-hidden theme-root">
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}

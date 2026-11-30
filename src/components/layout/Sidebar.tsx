@@ -19,6 +19,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { formatStudyHours } from '../../utils/dateUtils';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -152,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {data.settings.studentName || 'JEE Aspirant'}
                 </div>
                 <div className="text-[11px] text-slate-500 truncate">
-                  Target JEE {data.settings.targetExamYear} · {data.settings.dailyStudyTargetHours}h/day
+                  Target JEE {data.settings.targetExamYear} · {formatStudyHours(data.settings.dailyStudyTargetHours)}/day
                 </div>
               </div>
             )}

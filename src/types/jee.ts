@@ -60,6 +60,7 @@ export interface StudySession {
   startTime: string; // HH:MM
   endTime: string; // HH:MM
   durationMinutes: number;
+  durationSeconds?: number;
   studyType: StudyType;
   productivityRating: 1 | 2 | 3 | 4 | 5;
   notes: string;
@@ -188,6 +189,7 @@ export interface UserSettings {
   preferredSchedule: string;
   revisionIntervals: [number, number, number, number, number];
   syllabusVersion: string;
+  theme: 'light' | 'dark' | 'blue-dark' | 'blue-light';
 }
 
 export interface JeeAppData {

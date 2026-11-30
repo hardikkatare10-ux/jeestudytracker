@@ -8,10 +8,13 @@ import {
   formatReadableDate,
   formatTimerHMS,
   getTodayStr,
+  getSessionMinutes,
+  getTotalSessionMinutes,
 } from '../utils/dateUtils';
 import { getStudyHoursStats } from '../utils/calculations';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { PomodoroTimer } from '../components/PomodoroTimer';
 
 export const StudySessionsPage: React.FC = () => {
   const {
@@ -106,6 +109,7 @@ export const StudySessionsPage: React.FC = () => {
       startTime: fStart,
       endTime: fEnd,
       durationMinutes: Math.max(1, computedDuration),
+      durationSeconds: undefined,
       studyType: fType,
       productivityRating: fRating,
       notes: fNotes.trim(),
@@ -121,7 +125,7 @@ export const StudySessionsPage: React.FC = () => {
   const handleDeleteSession = (s: StudySession) => {
     requestConfirm({
       title: 'Delete Study Session',
-      message: `Delete "${s.topic}" (${formatMinutesToHours(s.durationMinutes)} on ${formatReadableDate(s.date)})?`,
+      message: `Delete "${s.topic}" (${formatMinutesToHours(getSessionMinutes(s))} on ${formatReadableDate(s.date)})?`,
       confirmLabel: 'Delete Session',
       danger: true,
       onConfirm: () => deleteSession(s.id),
@@ -135,30 +139,30 @@ export const StudySessionsPage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-medium text-slate-500">Today&apos;s Study Hours</div>
           <div className="mt-1 text-2xl font-mono tabular-nums font-bold text-blue-600">
-            {stats.todayHours}h
+            {formatMinutesToHours(stats.todayMinutes)}
           </div>
           <div className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
-            {stats.todayMinutes} min logged
+            {formatMinutesToHours(stats.todayMinutes)} logged
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-medium text-slate-500">Weekly Study Hours</div>
           <div className="mt-1 text-2xl font-mono tabular-nums font-bold text-slate-900">
-            {stats.weeklyHours}h
+            {formatMinutesToHours(stats.weeklyMinutes)}
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">Target: {data.settings.weeklyStudyTargetHours}h</div>
+            <div className="text-xs text-slate-500 mt-0.5">Target: {data.settings.weeklyStudyTargetHours} hr</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-medium text-slate-500">Monthly Study Hours</div>
           <div className="mt-1 text-2xl font-mono tabular-nums font-bold text-slate-900">
-            {stats.monthlyHours}h
+            {formatMinutesToHours(stats.monthlyMinutes)}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Current calendar month</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-medium text-slate-500">Average Daily Time</div>
           <div className="mt-1 text-2xl font-mono tabular-nums font-bold text-slate-900">
-            {stats.avgDailyHours}h
+            {formatMinutesToHours(Math.floor(getTotalSessionMinutes(data.sessions) / Math.max(1, stats.activeDays)))}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Across {stats.activeDays} active days</div>
         </div>
@@ -167,15 +171,15 @@ export const StudySessionsPage: React.FC = () => {
           <div className="mt-1.5 space-y-1 text-xs font-mono tabular-nums">
             <div className="flex justify-between">
               <span className="text-slate-600 font-sans">Physics</span>
-              <span className="font-semibold text-slate-900">{stats.subjectHours.Physics}h</span>
+              <span className="font-semibold text-slate-900">{formatMinutesToHours(getTotalSessionMinutes(data.sessions.filter(s => s.subject === 'Physics')))}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600 font-sans">Chemistry</span>
-              <span className="font-semibold text-slate-900">{stats.subjectHours.Chemistry}h</span>
+              <span className="font-semibold text-slate-900">{formatMinutesToHours(getTotalSessionMinutes(data.sessions.filter(s => s.subject === 'Chemistry')))}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600 font-sans">Maths</span>
-              <span className="font-semibold text-slate-900">{stats.subjectHours.Mathematics}h</span>
+              <span className="font-semibold text-slate-900">{formatMinutesToHours(getTotalSessionMinutes(data.sessions.filter(s => s.subject === 'Mathematics')))}</span>
             </div>
           </div>
         </div>
@@ -314,7 +318,7 @@ export const StudySessionsPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={discardTimer}
+                    onClick={() => requestConfirm({ title: 'Reset Stopwatch', message: 'Discard the elapsed active stopwatch time? This cannot be undone.', confirmLabel: 'Reset Stopwatch', danger: true, onConfirm: discardTimer })}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap"
                     title="Discard active timer"
                   >
@@ -327,6 +331,8 @@ export const StudySessionsPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <PomodoroTimer />
 
       {/* Study Session Log Toolbar + Table */}
       <section className="space-y-4">
@@ -416,7 +422,7 @@ export const StudySessionsPage: React.FC = () => {
                         {s.startTime}–{s.endTime}
                       </td>
                       <td className="py-3 px-4 font-mono tabular-nums font-semibold text-slate-900 text-right whitespace-nowrap">
-                        {formatMinutesToHours(s.durationMinutes)}
+                        {formatMinutesToHours(getSessionMinutes(s))}
                       </td>
                       <td className="py-3 px-4 font-mono tabular-nums text-right text-slate-700 whitespace-nowrap">
                         {s.productivityRating}/5

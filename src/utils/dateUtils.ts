@@ -100,10 +100,37 @@ export function calculateDurationMinutes(startTime: string, endTime: string): nu
 
 export function formatMinutesToHours(minutes: number): string {
   const hrs = Math.floor(minutes / 60);
-  const mins = Math.round(minutes % 60);
-  if (hrs === 0) return `${mins}m`;
-  if (mins === 0) return `${hrs}h`;
-  return `${hrs}h ${mins}m`;
+  const mins = Math.floor(minutes % 60);
+  if (hrs === 0) return `${mins} min`;
+  if (mins === 0) return `${hrs} hr`;
+  return `${hrs} hr ${mins} min`;
+}
+
+export function formatStudyHours(hours: number): string {
+  return formatMinutesToHours(Math.floor(Math.max(0, hours) * 60));
+}
+
+export function getSessionMinutes(session: { durationMinutes: number; durationSeconds?: number }): number {
+  return Math.floor(getSessionSeconds(session) / 60);
+}
+
+export function getSessionSeconds(session: { durationMinutes: number; durationSeconds?: number }): number {
+  return typeof session.durationSeconds === 'number'
+    ? Math.max(0, session.durationSeconds)
+    : Math.max(0, session.durationMinutes) * 60;
+}
+
+export function getTotalSessionMinutes(sessions: { durationMinutes: number; durationSeconds?: number }[]): number {
+  return Math.floor(sessions.reduce((sum, session) => sum + getSessionSeconds(session), 0) / 60);
+}
+
+export function getAccumulatedActiveSeconds(
+  timer: { status: 'idle' | 'running' | 'paused'; startedAtMs: number | null; accumulatedSeconds: number },
+  nowMs: number = Date.now(),
+): number {
+  if (timer.status === 'idle') return 0;
+  if (timer.status === 'paused' || timer.startedAtMs === null) return Math.max(0, timer.accumulatedSeconds);
+  return Math.max(0, timer.accumulatedSeconds) + Math.max(0, Math.floor((nowMs - timer.startedAtMs) / 1000));
 }
 
 export function formatTimerHMS(totalSeconds: number): string {

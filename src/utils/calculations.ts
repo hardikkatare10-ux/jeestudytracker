@@ -12,7 +12,7 @@ import {
   Subject,
   UserSettings,
 } from '../types/jee';
-import { addDays, diffDays, getLastNDays, getTodayStr, getWeekDates } from './dateUtils';
+import { addDays, diffDays, getLastNDays, getSessionSeconds, getTotalSessionMinutes, getTodayStr, getWeekDates } from './dateUtils';
 
 export const CHECKLIST_KEYS: { key: keyof ChapterChecklist; label: string }[] = [
   { key: 'theory', label: 'Theory' },
@@ -142,19 +142,13 @@ export function getStudyHoursStats(sessions: StudySession[], todayStr: string = 
   const weekDates = new Set(getWeekDates(todayStr));
   const monthPrefix = todayStr.slice(0, 7); // YYYY-MM
 
-  const todayMinutes = sessions
-    .filter((s) => s.date === todayStr)
-    .reduce((sum, s) => sum + s.durationMinutes, 0);
+  const todayMinutes = getTotalSessionMinutes(sessions.filter((s) => s.date === todayStr));
 
-  const weeklyMinutes = sessions
-    .filter((s) => weekDates.has(s.date))
-    .reduce((sum, s) => sum + s.durationMinutes, 0);
+  const weeklyMinutes = getTotalSessionMinutes(sessions.filter((s) => weekDates.has(s.date)));
 
-  const monthlyMinutes = sessions
-    .filter((s) => s.date.startsWith(monthPrefix))
-    .reduce((sum, s) => sum + s.durationMinutes, 0);
+  const monthlyMinutes = getTotalSessionMinutes(sessions.filter((s) => s.date.startsWith(monthPrefix)));
 
-  const totalMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
+  const totalMinutes = getTotalSessionMinutes(sessions);
 
   const subjectMinutes: Record<Subject, number> = {
     Physics: 0,
@@ -162,10 +156,10 @@ export function getStudyHoursStats(sessions: StudySession[], todayStr: string = 
     Mathematics: 0,
   };
   sessions.forEach((s) => {
-    subjectMinutes[s.subject] = (subjectMinutes[s.subject] || 0) + s.durationMinutes;
+    subjectMinutes[s.subject] = (subjectMinutes[s.subject] || 0) + (s.durationSeconds ?? s.durationMinutes * 60) / 60;
   });
 
-  const activeDays = new Set(sessions.map((s) => s.date)).size;
+  const activeDays = new Set(sessions.filter((s) => getSessionSeconds(s) > 0).map((s) => s.date)).size;
   const avgDailyHours = activeDays > 0 ? Number((totalMinutes / 60 / activeDays).toFixed(2)) : 0;
 
   return {
@@ -194,7 +188,7 @@ export function getStudyStreak(
 ): number {
   const activeDates = new Set<string>();
   sessions.forEach((s) => {
-    if (s.durationMinutes > 0) activeDates.add(s.date);
+    if (getSessionSeconds(s) > 0) activeDates.add(s.date);
   });
   tasks.forEach((t) => {
     if (t.status === 'Completed' && t.completedAt) {
@@ -230,7 +224,7 @@ export function getTodayProductivityPercent(
   todayStr: string = getTodayStr()
 ): number {
   const todaySessions = sessions.filter((s) => s.date === todayStr);
-  const todayMinutes = todaySessions.reduce((acc, s) => acc + s.durationMinutes, 0);
+  const todayMinutes = getTotalSessionMinutes(todaySessions);
   const targetMinutes = Math.max(1, settings.dailyStudyTargetHours * 60);
   const hoursScore = Math.min(100, (todayMinutes / targetMinutes) * 100);
 
