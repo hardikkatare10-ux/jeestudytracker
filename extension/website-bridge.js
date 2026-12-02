@@ -1,38 +1,132 @@
 const WEBSITE_STORAGE_KEY = 'jee_command_center_v1';
-const EXTENSION_SESSION_PREFIX = 'extension-';
+
+document.documentElement.dataset.jeeStudyExtensionBridge = 'ready';
+
+function readWebsiteData() {
+  const raw = localStorage.getItem(WEBSITE_STORAGE_KEY);
+  const data = raw ? JSON.parse(raw) : null;
+  if (!data || !Array.isArray(data.sessions)) return null;
+  return data;
+}
+
+function getSnapshot(data) {
+  const timer = data.timer && typeof data.timer === 'object'
+    ? { ...data.timer }
+    : { status: 'idle' };
+  if (timer.chapterId && Array.isArray(data.chapters)) {
+    timer.chapterName = data.chapters.find((chapter) => chapter.id === timer.chapterId)?.name || 'General / Mixed';
+  }
+  return {
+    type: 'WEBSITE_SNAPSHOT',
+    sessions: data.sessions,
+    syncRevision: Number(data.syncRevision) || 0,
+    timer,
+    dailyTargetHours: data.settings?.dailyStudyTargetHours,
+  };
+}
+
+function applyCanonicalState(response) {
+  if ((!response?.enabled && !response?.timerSync) || !response.state || !Array.isArray(response.state.sessions)) return false;
+  const latest = readWebsiteData();
+  if (!latest) return false;
+
+  const next = {
+    ...latest,
+    sessions: response.enabled ? response.state.sessions : latest.sessions,
+    timer: response.state.timer || latest.timer,
+    settings: { ...latest.settings },
+  };
+  if (response.enabled &&
+    Number.isFinite(response.state.settings?.dailyTargetHours) &&
+    response.state.settings.dailyTargetHours >= 0.5 &&
+    response.state.settings.dailyTargetHours <= 24
+  ) {
+    next.settings.dailyStudyTargetHours = response.state.settings.dailyTargetHours;
+  }
+
+  const changed =
+    JSON.stringify(latest.sessions) !== JSON.stringify(next.sessions) ||
+    JSON.stringify(latest.timer) !== JSON.stringify(next.timer) ||
+    latest.settings?.dailyStudyTargetHours !== next.settings.dailyStudyTargetHours;
+  if (!changed) return false;
+
+  next.syncRevision = Math.max(
+    Date.now(),
+    (Number(latest.syncRevision) || 0) + 1,
+    (Number(response.state.websiteRevision) || 0) + 1,
+  );
+  next.lastUpdated = new Date().toISOString().slice(0, 10);
+  localStorage.setItem(WEBSITE_STORAGE_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event('jee-extension-sync-updated'));
+  return true;
+}
 
 function sendWebsiteSnapshot() {
   try {
-    const raw = localStorage.getItem(WEBSITE_STORAGE_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    if (!data || !Array.isArray(data.sessions)) return;
-    chrome.runtime.sendMessage({
-      type: 'WEBSITE_SNAPSHOT',
-      sessions: data.sessions,
-      dailyTargetHours: data.settings?.dailyStudyTargetHours,
-    }).catch((error) => console.error('JEE Study Tracker sync failed:', error));
+    const data = readWebsiteData();
+    if (!data) return;
+    chrome.runtime.sendMessage(getSnapshot(data))
+      .then((response) => applyCanonicalState(response))
+      .catch((error) => console.error('JEE Study Tracker sync failed:', error));
   } catch (error) {
     console.error('Could not read website study records for extension sync:', error);
   }
 }
 
+function connectAndSync() {
+  try {
+    const data = readWebsiteData();
+    if (!data) return;
+    chrome.runtime.sendMessage({
+      ...getSnapshot(data),
+      type: 'WEBSITE_CONNECTED',
+    }).then((response) => {
+      if (response?.ok && response.enabled) applyCanonicalState(response);
+    }).catch((error) => console.error('JEE Study Tracker extension sync failed:', error));
+  } catch (error) {
+    console.error('JEE Study Tracker extension sync failed:', error);
+  }
+}
+
+function addPendingSessions(data, pendingSessions) {
+  const byId = new Map(data.sessions.map((session) => [session.id, session]));
+  for (const session of Array.isArray(pendingSessions) ? pendingSessions : []) {
+    if (
+      typeof session?.id === 'string' &&
+      /^(extension-|ses-)/.test(session.id) &&
+      !byId.has(session.id)
+    ) {
+      byId.set(session.id, session);
+    }
+  }
+  return [...byId.values()];
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || !['GET_WEBSITE_DATA', 'SYNC_EXTENSION_SESSIONS'].includes(message.type)) return false;
   try {
-    const raw = localStorage.getItem(WEBSITE_STORAGE_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    if (!data || !Array.isArray(data.sessions)) {
+    const data = readWebsiteData();
+    if (!data) {
       sendResponse({ ok: false, error: 'Study Tracker data is not available on this page.' });
       return false;
     }
+
     if (message.type === 'SYNC_EXTENSION_SESSIONS') {
-      const byId = new Map(data.sessions.map((session) => [session.id, session]));
-      for (const session of message.sessions || []) {
-        if (session?.id?.startsWith(EXTENSION_SESSION_PREFIX) && !byId.has(session.id)) {
-          byId.set(session.id, session);
-        }
+      const currentTimer = data.timer || { status: 'idle' };
+      const incomingTimer = message.timer;
+      data.sessions = addPendingSessions(data, message.pendingSessions);
+      const canApplyIncomingTimer = incomingTimer &&
+        ['idle', 'running', 'paused'].includes(incomingTimer.status) &&
+        (
+          currentTimer.status === 'idle' ||
+          currentTimer.sessionId === incomingTimer.sessionId ||
+          (currentTimer.owner === 'extension' && incomingTimer.status === 'idle')
+        );
+      if (canApplyIncomingTimer) {
+        data.timer = incomingTimer;
+      } else if (currentTimer.status !== 'idle') {
+        data.timer = currentTimer;
       }
-      data.sessions = [...byId.values()];
       if (
         Number.isFinite(message.dailyTargetHours) &&
         message.dailyTargetHours >= 0.5 &&
@@ -40,13 +134,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       ) {
         data.settings.dailyStudyTargetHours = message.dailyTargetHours;
       }
+      data.syncRevision = Math.max(Date.now(), (Number(data.syncRevision) || 0) + 1);
       data.lastUpdated = new Date().toISOString().slice(0, 10);
       localStorage.setItem(WEBSITE_STORAGE_KEY, JSON.stringify(data));
       window.dispatchEvent(new Event('jee-extension-sync-updated'));
+      window.setTimeout(sendWebsiteSnapshot, 0);
     }
+
     sendResponse({
       ok: true,
       sessions: data.sessions,
+      syncRevision: Number(data.syncRevision) || 0,
+      timer: getSnapshot(data).timer,
       dailyTargetHours: data.settings?.dailyStudyTargetHours,
       studentName: data.settings?.studentName || '',
     });
@@ -56,40 +155,36 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return false;
 });
 
-function connectAndSync() {
-  try {
-    const raw = localStorage.getItem(WEBSITE_STORAGE_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    if (!data || !Array.isArray(data.sessions)) return;
-    chrome.runtime.sendMessage({
-      type: 'WEBSITE_CONNECTED',
-      sessions: data.sessions,
-      dailyTargetHours: data.settings?.dailyStudyTargetHours,
-    }).then((response) => {
-      if (!response?.ok || !response.enabled) return;
-      const byId = new Map(data.sessions.map((session) => [session.id, session]));
-      for (const session of response.state.sessions || []) {
-        if (session?.id?.startsWith(EXTENSION_SESSION_PREFIX) && !byId.has(session.id)) {
-          byId.set(session.id, session);
-        }
-      }
-      data.sessions = [...byId.values()];
-      if (
-        Number.isFinite(response.state.settings.dailyTargetHours) &&
-        response.state.settings.dailyTargetHours >= 0.5 &&
-        response.state.settings.dailyTargetHours <= 24
-      ) {
-        data.settings.dailyStudyTargetHours = response.state.settings.dailyTargetHours;
-      }
-      data.lastUpdated = new Date().toISOString().slice(0, 10);
-      localStorage.setItem(WEBSITE_STORAGE_KEY, JSON.stringify(data));
-      window.dispatchEvent(new Event('jee-extension-sync-updated'));
-      sendWebsiteSnapshot();
-    }).catch((error) => console.error('JEE Study Tracker extension sync failed:', error));
-  } catch (error) {
-    console.error('JEE Study Tracker extension sync failed:', error);
-  }
-}
+window.addEventListener('message', (event) => {
+  const request = event.data;
+  if (
+    event.source !== window ||
+    event.origin !== window.location.origin ||
+    request?.source !== 'jee-study-website' ||
+    !['RESERVE_WEBSITE_TIMER', 'UPDATE_WEBSITE_TIMER', 'RELEASE_WEBSITE_TIMER'].includes(request.type)
+  ) return;
+
+  const message = request.type === 'RELEASE_WEBSITE_TIMER'
+    ? { type: 'RELEASE_WEBSITE_TIMER' }
+    : { type: request.type, timer: request.timer };
+  chrome.runtime.sendMessage(message).then((response) => {
+    window.postMessage({
+      source: 'jee-study-extension',
+      type: 'TIMER_LOCK_RESULT',
+      requestId: request.requestId,
+      ok: Boolean(response?.ok),
+      error: response?.error,
+    }, window.location.origin);
+  }).catch((error) => {
+    window.postMessage({
+      source: 'jee-study-extension',
+      type: 'TIMER_LOCK_RESULT',
+      requestId: request.requestId,
+      ok: false,
+      error: error.message,
+    }, window.location.origin);
+  });
+});
 
 window.addEventListener('jee-study-data-updated', sendWebsiteSnapshot);
 connectAndSync();

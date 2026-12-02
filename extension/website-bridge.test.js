@@ -7,41 +7,67 @@ const source = readFileSync(new URL('./website-bridge.js', import.meta.url), 'ut
 
 function createBridge() {
   const data = {
+    syncRevision: 7,
     settings: { dailyStudyTargetHours: 5.5 },
-    sessions: [{ id: 'site-session', subject: 'Physics', durationSeconds: 120 }],
+    chapters: [{ id: 'integrals', name: 'Integrals' }],
+    timer: { status: 'idle' },
+    sessions: [{
+      id: 'site-session',
+      date: '2026-12-02',
+      subject: 'Physics',
+      chapterId: null,
+      chapterName: 'General / Mixed',
+      topic: 'Mechanics',
+      studyType: 'Practice',
+      startTime: '08:00',
+      endTime: '08:02',
+      durationMinutes: 2,
+      durationSeconds: 120,
+      productivityRating: 4,
+      notes: 'Saved on website',
+    }],
   };
   const listeners = [];
   const events = [];
   const windowListeners = new Map();
   const sentMessages = [];
+  let runtimeResponse = { ok: false };
   const localStorage = {
     getItem: (key) => key === 'jee_command_center_v1' ? JSON.stringify(data) : null,
     setItem: (key, value) => {
       if (key === 'jee_command_center_v1') Object.assign(data, JSON.parse(value));
     },
   };
+  const window = {
+    location: { origin: 'https://jeestudytracker.vercel.app' },
+    addEventListener: (type, listener) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(listener);
+    },
+    dispatchEvent: (event) => {
+      events.push(event.type);
+      for (const listener of windowListeners.get(event.type) || []) listener(event);
+    },
+    setTimeout: (callback) => {
+      callback();
+      return 1;
+    },
+    postMessage: (message) => events.push(message.type),
+  };
   const chrome = {
     runtime: {
       onMessage: { addListener: (listener) => listeners.push(listener) },
       sendMessage: async (message) => {
         sentMessages.push(message);
-        return { ok: false };
+        return runtimeResponse;
       },
     },
   };
   vm.runInContext(source, vm.createContext({
     chrome,
+    document: { documentElement: { dataset: {} } },
     localStorage,
-    window: {
-      addEventListener: (type, listener) => {
-        if (!windowListeners.has(type)) windowListeners.set(type, []);
-        windowListeners.get(type).push(listener);
-      },
-      dispatchEvent: (event) => {
-        events.push(event.type);
-        for (const listener of windowListeners.get(event.type) || []) listener(event);
-      },
-    },
+    window,
     Event: class { constructor(type) { this.type = type; } },
     console,
     Map,
@@ -49,10 +75,17 @@ function createBridge() {
     Number,
     JSON,
   }));
-  return { data, events, sentMessages, listener: listeners[0], dispatch: (type) => windowListeners.get(type)?.forEach((fn) => fn({ type })) };
+  return {
+    data,
+    events,
+    sentMessages,
+    setRuntimeResponse: (response) => { runtimeResponse = response; },
+    listener: listeners[0],
+    dispatch: (type) => windowListeners.get(type)?.forEach((fn) => fn({ type })),
+  };
 }
 
-test('website bridge merges extension stopwatch records without duplicating existing sessions', () => {
+test('bridge imports extension pending sessions without losing website session fields', () => {
   const bridge = createBridge();
   let response;
   const extSession = {
@@ -63,9 +96,9 @@ test('website bridge merges extension stopwatch records without duplicating exis
     chapterName: 'General / Mixed',
     topic: 'Extension stopwatch',
     startTime: '09:00',
-    endTime: '09:30',
-    durationMinutes: 30,
-    durationSeconds: 1800,
+    endTime: '09:00',
+    durationMinutes: 0,
+    durationSeconds: 45,
     studyType: 'Practice',
     productivityRating: 4,
     notes: '',
@@ -73,15 +106,69 @@ test('website bridge merges extension stopwatch records without duplicating exis
   };
   bridge.listener({
     type: 'SYNC_EXTENSION_SESSIONS',
-    sessions: [extSession, extSession, { id: 'other-source', date: '2026-12-02' }],
+    pendingSessions: [extSession, extSession, { id: 'other-source', date: '2026-12-02' }],
+    timer: { status: 'idle' },
     dailyTargetHours: 7.5,
   }, {}, (value) => { response = value; });
 
   assert.equal(response.ok, true);
   assert.deepEqual(bridge.data.sessions.map((session) => session.id).sort(), ['extension-session-1', 'site-session']);
+  assert.equal(bridge.data.sessions[0].chapterName, 'General / Mixed');
+  assert.equal(bridge.data.sessions[0].notes, 'Saved on website');
   assert.equal(bridge.data.settings.dailyStudyTargetHours, 7.5);
-  assert.deepEqual(bridge.events, ['jee-extension-sync-updated']);
+  assert.equal(bridge.data.syncRevision > 7, true);
+  assert.deepEqual(bridge.events.slice(0, 1), ['jee-extension-sync-updated']);
   bridge.dispatch('jee-study-data-updated');
-  assert.equal(bridge.sentMessages.at(-1).type, 'WEBSITE_SNAPSHOT');
-  assert.equal(bridge.sentMessages.at(-1).sessions.length, 2);
+  const snapshot = bridge.sentMessages.at(-1);
+  assert.equal(snapshot.type, 'WEBSITE_SNAPSHOT');
+  assert.equal(snapshot.sessions.length, 2);
+  assert.equal(snapshot.sessions[1].productivityRating, 4);
+});
+
+test('bridge applies authoritative edits and deletions without replacing unrelated app state', async () => {
+  const bridge = createBridge();
+  const updated = {
+    ...bridge.data.sessions[0],
+    subject: 'Mathematics',
+    chapterId: 'integrals',
+    topic: 'Definite integrals',
+    durationSeconds: 900,
+    notes: 'Edited on the website',
+  };
+  bridge.setRuntimeResponse({
+    ok: true,
+    enabled: true,
+    state: {
+      websiteRevision: 8,
+      sessions: [updated],
+      settings: { dailyTargetHours: 5.5 },
+      timer: { status: 'idle' },
+    },
+  });
+  bridge.dispatch('jee-study-data-updated');
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(bridge.data.sessions, [updated]);
+  assert.equal(bridge.data.settings.dailyStudyTargetHours, 5.5);
+  assert.deepEqual(bridge.data.chapters, [{ id: 'integrals', name: 'Integrals' }]);
+  assert.equal(bridge.data.syncRevision > 7, true);
+});
+
+test('manual extension sync does not clear a website-owned active timer from stale extension state', () => {
+  const bridge = createBridge();
+  const activeSiteTimer = {
+    status: 'running',
+    owner: 'website',
+    sessionId: 'ses-active',
+    subject: 'Physics',
+    startedAtMs: 100,
+    accumulatedSeconds: 0,
+  };
+  bridge.data.timer = activeSiteTimer;
+  bridge.listener({
+    type: 'SYNC_EXTENSION_SESSIONS',
+    pendingSessions: [],
+    timer: { status: 'idle' },
+  }, {}, () => undefined);
+  assert.deepEqual(bridge.data.timer, activeSiteTimer);
 });

@@ -14,8 +14,11 @@ The Chrome Manifest V3 extension opens as a side panel beside the current tab. I
 
 - Stopwatch state, saved study sessions, notes, Pomodoro state, and preferences are stored in `chrome.storage.local`.
 - Timestamp-based timer checkpoints continue while the panel is closed. A running stopwatch is paused at its last saved checkpoint after browser restart so closed-browser time is never added.
-- Sessions save only when the student stops the timer and are deduplicated by ID when synchronized with the website.
-- Website synchronization is limited to `https://jeestudytracker.vercel.app/`. When enabled, it merges sessions in both directions while the site is open. Manual sync never opens a tab.
+- The website's `jee_command_center_v1` study history is authoritative. When the website is open, its complete versioned session snapshot replaces the extension mirror, so website edits and deletions propagate without dropping session fields.
+- Extension-created sessions remain in a pending queue until the website acknowledges their IDs. The queue is merged into website history without duplicates; synced sessions are not re-added after a website deletion.
+- Website and extension timers use one serialized active-timer lock. The extension refreshes the open website timer before starting, and pause/resume/stop actions preserve the same session ID across both interfaces.
+- Website synchronization is limited to `https://jeestudytracker.vercel.app/`. The extension retains a local mirror for use while the website is closed. Manual sync never opens a tab.
+- Daily totals use the browser's local date; weekly totals use the same Monday-to-Sunday calendar week as the website; monthly totals use the current calendar month. The recent-sessions view lists every saved session for today.
 - The extension uses the Chrome Side Panel, Storage, Alarms, and Notifications APIs. No browsing history or unrelated page contents are read.
 
 ## Firefox package

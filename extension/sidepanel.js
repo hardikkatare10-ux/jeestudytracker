@@ -21,6 +21,16 @@ async function command(type, extra = {}) {
   if (!response?.ok) throw new Error(response?.error || 'The timer action failed.');
   state = response.state;
   render();
+  if (
+    state.settings.syncWebsite &&
+    ['START_STUDY', 'PAUSE_STUDY', 'RESUME_STUDY', 'STOP_STUDY'].includes(type)
+  ) {
+    try {
+      await syncWebsite(false);
+    } catch (error) {
+      reportError(error);
+    }
+  }
 }
 
 async function updatePanelData(type, extra = {}) {
@@ -43,8 +53,8 @@ function applyTheme() {
 
 function timerSeconds() {
   const timer = state.timer;
-  if (timer.status === 'running' && timer.checkpointAt) {
-    return timer.accumulatedSeconds + Math.max(0, Math.floor((now - timer.checkpointAt) / 1000));
+  if (timer.status === 'running' && timer.startedAtMs) {
+    return timer.accumulatedSeconds + Math.max(0, Math.floor((now - timer.startedAtMs) / 1000));
   }
   return Math.max(0, timer.accumulatedSeconds);
 }
@@ -58,18 +68,7 @@ function pomodoroSeconds() {
 }
 
 function visibleSessions() {
-  if (state.timer.status === 'idle' || !state.timer.date || state.timer.date !== core.localDate(now)) {
-    return state.sessions;
-  }
-  return [
-    ...state.sessions,
-    {
-      id: 'active-timer-preview',
-      date: state.timer.date,
-      subject: state.timer.subject,
-      durationSeconds: timerSeconds(),
-    },
-  ];
+  return state.sessions;
 }
 
 function renderSubjects(containerId, totals) {
@@ -124,12 +123,14 @@ function renderSessions() {
   const today = core.localDate(now);
   const list = $('recent-sessions');
   list.replaceChildren();
-  const recent = state.sessions.filter((session) => session.date === today).slice(-5).reverse();
-  if (state.timer.status !== 'idle' && state.timer.date === today) {
+  const recent = state.sessions
+    .filter((session) => session.date === today)
+    .sort((a, b) => `${b.startTime || ''}${b.id}`.localeCompare(`${a.startTime || ''}${a.id}`));
+  if (state.timer.status !== 'idle' && state.timer.sessionDateStr === today) {
     const line = document.createElement('div');
     line.className = 'session-line';
     const runningLabel = document.createElement('span');
-    runningLabel.textContent = `${state.timer.subject} · in progress`;
+    runningLabel.textContent = `${state.timer.subject} · in progress${state.timer.owner === 'website' ? ' · website timer' : ''}`;
     const duration = document.createElement('strong');
     duration.textContent = core.formatDuration(timerSeconds());
     line.append(runningLabel, duration);
@@ -145,7 +146,13 @@ function renderSessions() {
     const line = document.createElement('div');
     line.className = 'session-line';
     const label = document.createElement('span');
-    label.textContent = `${session.subject} · ${session.startTime || '--:--'}`;
+    label.textContent = `${session.subject} · ${session.chapterName || 'General / Mixed'} · ${session.startTime || '--:--'}`;
+    line.title = [
+      session.topic,
+      session.studyType,
+      session.endTime ? `Ended ${session.endTime}` : '',
+      Number.isFinite(session.productivityRating) ? `Rating ${session.productivityRating}/5` : '',
+    ].filter(Boolean).join(' · ');
     const duration = document.createElement('strong');
     duration.textContent = core.formatDuration(core.getSessionSeconds(session));
     line.append(label, duration);
@@ -197,8 +204,8 @@ function renderControls() {
   $('timer-state-label').textContent =
     timer.status === 'running' ? `${timer.subject} · focus in progress` :
       timer.status === 'paused' ? `${timer.subject} · paused` : 'Ready when you are';
-  $('timer-date').textContent = timer.date
-    ? new Date(`${timer.date}T12:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })
+  $('timer-date').textContent = timer.sessionDateStr
+    ? new Date(`${timer.sessionDateStr}T12:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })
     : new Date(now).toLocaleDateString(undefined, { dateStyle: 'full' });
 
   const pomo = state.pomodoro;
@@ -233,26 +240,27 @@ function render() {
   $('target-fill').style.width = `${progress}%`;
   setText('streak-value', `${core.currentStreak(sessions, today)} days`);
   setText('analytics-today', core.formatDuration(todaySummary.totalSeconds, false));
-  const monthPrefix = today.slice(0, 7);
-  const monthTotal = sessions.reduce(
-    (sum, session) => sum + (session.date?.startsWith(monthPrefix) ? core.getSessionSeconds(session) : 0),
-    0,
-  );
-  setText('analytics-month', core.formatDuration(monthTotal, false));
+  const monthDates = core.getMonthDates(today);
+  const weekDates = core.getWeekDates(today);
+  const todayStats = core.summarizeDates(sessions, [today]);
+  const weekStats = core.summarizeDates(sessions, weekDates);
+  const monthStats = core.summarizeDates(sessions, monthDates);
+  setText('analytics-today-count', `${todayStats.sessionCount} saved sessions`);
+  setText('analytics-month', core.formatDuration(monthStats.totalSeconds, false));
+  setText('analytics-month-count', `${monthStats.sessionCount} saved sessions`);
+  setText('analytics-week', core.formatDuration(weekStats.totalSeconds, false));
+  setText('analytics-week-count', `${weekStats.sessionCount} saved sessions`);
 
-  const weekDates = Array.from({ length: 7 }, (_, index) => core.addDays(today, index - 6));
-  const previousDates = Array.from({ length: 7 }, (_, index) => core.addDays(today, index - 13));
-  const weekTotal = weekDates.reduce((sum, date) => sum + core.summarize(sessions, date).totalSeconds, 0);
+  const previousDates = weekDates.map((date) => core.addDays(date, -7));
   const previousTotal = previousDates.reduce((sum, date) => sum + core.summarize(sessions, date).totalSeconds, 0);
-  setText('week-average', core.formatDuration(weekTotal / 7, false));
+  setText('week-average', core.formatDuration(weekStats.totalSeconds / 7, false));
   const difference = previousTotal === 0
-    ? (weekTotal > 0 ? 'More focus time than the previous week.' : 'No previous-week sessions to compare yet.')
-    : `${Math.round(((weekTotal - previousTotal) / previousTotal) * 100)}% vs. the previous 7 days.`;
+    ? (weekStats.totalSeconds > 0 ? 'More focus time than the previous week.' : 'No previous-week sessions to compare yet.')
+    : `${Math.round(((weekStats.totalSeconds - previousTotal) / previousTotal) * 100)}% vs. the previous calendar week.`;
   setText('comparison-text', difference);
 
   renderSubjects('subject-summary', todaySummary.bySubject);
-  const monthDates = sessions.filter((session) => session.date?.startsWith(monthPrefix)).map((session) => session.date);
-  renderSubjects('analytics-subjects', core.subjectTotals(sessions, monthDates));
+  renderSubjects('analytics-subjects', monthStats.bySubject);
   renderWeek(sessions);
   renderSessions();
   renderNotes();
@@ -280,27 +288,41 @@ function setView(view) {
   });
 }
 
-async function syncWebsite() {
+async function syncWebsite(required = true) {
   statusMessage = '';
   setText('sync-status', 'Looking for an open Study Tracker tab…');
   const tabs = await chrome.tabs.query({ url: `${TRACKER_ORIGIN}/*` });
   if (!tabs.length) {
+    if (!required) {
+      const pendingCount = state.pendingSessions.length;
+      setText(
+        'sync-status',
+        pendingCount
+          ? `${pendingCount} extension session${pendingCount === 1 ? '' : 's'} will sync when the Study Tracker website is open.`
+          : 'No Study Tracker tab is open. The timer and saved data remain stored in the extension.',
+      );
+      return false;
+    }
     throw new Error('Open the Study Tracker website in a tab first. Sync will not open a tab for you.');
   }
   const tab = tabs.find((candidate) => candidate.active) || tabs[0];
   if (tab.id === undefined) throw new Error('Could not access the open Study Tracker tab.');
   const response = await chrome.tabs.sendMessage(tab.id, {
     type: 'SYNC_EXTENSION_SESSIONS',
-    sessions: state.sessions,
+    pendingSessions: state.pendingSessions,
+    timer: state.timer,
     dailyTargetHours: state.settings.dailyTargetHours,
   });
   if (!response?.ok) throw new Error(response?.error || 'The website could not synchronize records.');
   await updatePanelData('MERGE_WEBSITE_SESSIONS', {
     sessions: response.sessions || [],
+    syncRevision: response.syncRevision,
+    timer: response.timer,
     dailyTargetHours: response.dailyTargetHours,
   });
   statusMessage = '';
-  setText('sync-status', `Synced ${state.sessions.length} sessions with the open website.`);
+  setText('sync-status', `Synced ${state.sessions.length} sessions; ${state.pendingSessions.length} pending extension sessions.`);
+  return true;
 }
 
 document.querySelectorAll('.tab').forEach((button) => {
@@ -321,7 +343,6 @@ $('timer-stop').addEventListener('click', async () => {
     await command('STOP_STUDY', {
       productivityRating: Number($('productivity-rating').value),
     });
-    if (state.settings.syncWebsite) await syncWebsite();
   } catch (error) {
     reportError(error);
   }

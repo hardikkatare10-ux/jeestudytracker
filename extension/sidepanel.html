@@ -58,18 +58,19 @@
           </div>
           <p class="muted center">Your timer keeps running when this panel closes.</p>
         </article>
-        <article class="card compact"><h2>Today's sessions</h2><div id="recent-sessions" class="session-list"></div></article>
+        <article class="card compact"><h2>Today's saved sessions</h2><div id="recent-sessions" class="session-list"></div></article>
       </section>
 
       <section class="view" id="view-analytics">
         <p class="eyebrow">YOUR CONSISTENCY</p><h1>Study analytics</h1>
         <div class="stats-grid">
-          <article class="stat-card"><span>Today</span><strong id="analytics-today">0 min</strong><small>focused time</small></article>
-          <article class="stat-card"><span>This month</span><strong id="analytics-month">0 hr</strong><small>recorded focus</small></article>
+          <article class="stat-card"><span>Today</span><strong id="analytics-today">0 min</strong><small id="analytics-today-count">0 saved sessions</small></article>
+          <article class="stat-card"><span>This week</span><strong id="analytics-week">0 min</strong><small id="analytics-week-count">0 saved sessions</small></article>
+          <article class="stat-card"><span>This month</span><strong id="analytics-month">0 hr</strong><small id="analytics-month-count">0 saved sessions</small></article>
         </div>
         <article class="card"><div class="card-heading"><div><h2>Last 7 days</h2><p>Actual saved sessions</p></div></div><div class="chart" id="week-chart"></div></article>
         <article class="card"><div class="card-heading"><div><h2>Subject distribution</h2><p>This month</p></div></div><div id="analytics-subjects" class="subject-list"></div></article>
-        <article class="card comparison"><span>Daily average (7 days)</span><strong id="week-average">0 min</strong><small id="comparison-text">Compared with the preceding 7 days</small></article>
+        <article class="card comparison"><span>This-week daily average</span><strong id="week-average">0 min</strong><small id="comparison-text">Compared with the previous calendar week</small></article>
       </section>
 
       <section class="view" id="view-pomodoro">
@@ -101,7 +102,7 @@
           <button class="secondary-button full-button" id="sync-now">Sync with open website</button>
           <p id="sync-status" class="muted sync-line">Synchronization never opens a new tab.</p>
         </article>
-        <article class="card compact"><h2>About</h2><p class="muted">Your study records stay in this browser. Extension sessions sync to the website only when you choose sync and already have the tracker open.</p></article>
+        <article class="card compact"><h2>About synchronization</h2><p class="muted">The website study history is authoritative. The extension keeps a local mirror for the side panel and queues extension-created sessions until the website is open. Website edits and deletions replace the mirror on the next sync.</p></article>
       </section>
     </main>
     <script src="core.js"></script>

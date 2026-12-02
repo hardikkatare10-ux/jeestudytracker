@@ -3,16 +3,23 @@ importScripts('core.js');
 const STORAGE_KEY = 'jeeSidePanelState';
 const STUDY_CHECKPOINT_ALARM = 'jee-study-timer-checkpoint';
 const POMODORO_ALARM = 'jee-pomodoro-finish';
+const TRACKER_ORIGIN = 'https://jeestudytracker.vercel.app';
 const DEFAULT_STATE = {
   timer: {
     status: 'idle',
+    owner: null,
     subject: 'Physics',
+    chapterId: null,
+    chapterName: 'General / Mixed',
+    sessionId: null,
+    recoveredAfterRestart: false,
+    topic: '',
     studyType: 'Practice',
     accumulatedSeconds: 0,
     checkpointAt: null,
-    startedAt: null,
-    startTime: null,
-    date: null,
+    startedAtMs: null,
+    sessionStartTimeStr: null,
+    sessionDateStr: null,
   },
   pomodoro: {
     status: 'idle',
@@ -27,6 +34,7 @@ const DEFAULT_STATE = {
     completedDates: [],
   },
   sessions: [],
+  pendingSessions: [],
   notes: [],
   settings: {
     dailyTargetHours: 6,
@@ -35,6 +43,7 @@ const DEFAULT_STATE = {
     syncWebsite: true,
   },
   lastSyncAt: null,
+  websiteRevision: 0,
 };
 
 let operationQueue = Promise.resolve();
@@ -58,7 +67,29 @@ function enqueue(operation) {
 
 async function getState() {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
-  return { ...DEFAULT_STATE, ...(stored[STORAGE_KEY] || {}) };
+  const saved = stored[STORAGE_KEY] || {};
+  const state = {
+    ...DEFAULT_STATE,
+    ...saved,
+    sessions: Array.isArray(saved.sessions) ? saved.sessions : [],
+    pendingSessions: Array.isArray(saved.pendingSessions)
+      ? saved.pendingSessions
+      : (Array.isArray(saved.sessions)
+        ? saved.sessions.filter((session) => session?.id?.startsWith('extension-'))
+        : []),
+  };
+  const timer = saved.timer || DEFAULT_STATE.timer;
+  state.timer = {
+    ...DEFAULT_STATE.timer,
+    ...timer,
+    owner: timer.status === 'idle' ? null : (timer.owner || 'extension'),
+    startedAtMs: Number.isFinite(timer.startedAtMs)
+      ? timer.startedAtMs
+      : (timer.status === 'running' ? (timer.checkpointAt || timer.startedAt || null) : null),
+    sessionStartTimeStr: timer.sessionStartTimeStr || timer.startTime || null,
+    sessionDateStr: timer.sessionDateStr || timer.date || null,
+  };
+  return state;
 }
 
 async function saveState(state) {
@@ -74,7 +105,9 @@ async function recoverAfterBrowserRestart() {
   let changed = false;
   if (state.timer.status === 'running') {
     state.timer.status = 'paused';
+    state.timer.startedAtMs = null;
     state.timer.checkpointAt = null;
+    state.timer.recoveredAfterRestart = true;
     changed = true;
   }
   if (state.pomodoro.status === 'running') {
@@ -83,7 +116,10 @@ async function recoverAfterBrowserRestart() {
     state.pomodoro.checkpointAt = null;
     changed = true;
   }
-  if (changed) await saveState(state);
+  if (changed) {
+    await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+    await saveState(state);
+  }
   await chrome.storage.session.set({ jeeBrowserSession: true });
 }
 
@@ -101,15 +137,87 @@ function configureActionPanel() {
 async function checkpointStudyTimer() {
   return enqueue(async () => {
     const state = await getState();
-    if (state.timer.status !== 'running' || !state.timer.checkpointAt) return;
+    if (state.timer.status !== 'running' || !state.timer.startedAtMs) return;
     const now = Date.now();
-    state.timer.accumulatedSeconds += Math.max(
-      0,
-      Math.floor((now - state.timer.checkpointAt) / 1000),
-    );
+    state.timer.accumulatedSeconds += Math.max(0, Math.floor((now - state.timer.startedAtMs) / 1000));
+    state.timer.startedAtMs = now;
     state.timer.checkpointAt = now;
     await saveState(state);
   });
+}
+
+function siteTimer(timer) {
+  if (!timer || !['idle', 'running', 'paused'].includes(timer.status)) return { ...DEFAULT_STATE.timer };
+  const isActive = timer.status !== 'idle';
+  return {
+    ...DEFAULT_STATE.timer,
+    ...timer,
+    owner: isActive ? (timer.owner === 'extension' ? 'extension' : 'website') : null,
+    startedAtMs: timer.status === 'running' && Number.isFinite(timer.startedAtMs)
+      ? timer.startedAtMs
+      : null,
+    accumulatedSeconds: Math.max(0, Number(timer.accumulatedSeconds) || 0),
+    sessionStartTimeStr: timer.sessionStartTimeStr || null,
+    sessionDateStr: timer.sessionDateStr || null,
+    checkpointAt: timer.status === 'running' ? timer.startedAtMs : null,
+  };
+}
+
+function elapsedTimerSeconds(timer, now = Date.now()) {
+  const active = timer.status === 'running' && timer.startedAtMs
+    ? Math.max(0, Math.floor((now - timer.startedAtMs) / 1000))
+    : 0;
+  return Math.max(0, Number(timer.accumulatedSeconds) || 0) + active;
+}
+
+function applyWebsiteSnapshotToState(state, message) {
+  const incomingRevision = Number(message.syncRevision) || 0;
+  if (JeeTrackerCore.isStaleRevision(incomingRevision, state.websiteRevision)) {
+    return { stale: true, state };
+  }
+
+  const reconciled = JeeTrackerCore.reconcileWebsiteSessions(
+    message.sessions,
+    state.pendingSessions,
+  );
+  state.sessions = reconciled.sessions;
+  state.pendingSessions = reconciled.pendingSessions;
+  state.websiteRevision = Math.max(state.websiteRevision || 0, incomingRevision);
+  if (
+    Number.isFinite(message.dailyTargetHours) &&
+    message.dailyTargetHours >= 0.5 &&
+    message.dailyTargetHours <= 24
+  ) {
+    state.settings.dailyTargetHours = message.dailyTargetHours;
+  }
+
+  const incomingTimer = siteTimer(message.timer);
+  const sameRunningWebsiteTimer =
+    state.timer.owner === 'website' &&
+    state.timer.status === 'running' &&
+    incomingTimer.status === 'running' &&
+    state.timer.sessionId === incomingTimer.sessionId;
+  const isRecoveredTimerResume =
+    state.timer.recoveredAfterRestart &&
+    incomingTimer.status === 'running' &&
+    incomingTimer.sessionId === state.timer.sessionId;
+  const incomingTimerIsNewer =
+    !sameRunningWebsiteTimer ||
+    elapsedTimerSeconds(incomingTimer) > elapsedTimerSeconds(state.timer);
+  if (
+    !isRecoveredTimerResume &&
+    incomingTimerIsNewer &&
+    (state.timer.status === 'idle' || state.timer.owner === 'website')
+  ) {
+    state.timer = incomingTimer;
+  } else if (incomingTimer.status === 'paused' && incomingTimer.sessionId === state.timer.sessionId) {
+    state.timer = incomingTimer;
+  } else if (incomingTimer.status !== 'idle' && state.timer.owner === 'extension') {
+    // Keep the timer whose lock was already acquired by the extension worker.
+  }
+
+  state.lastSyncAt = new Date().toISOString();
+  return { stale: false, state };
 }
 
 async function checkpointPomodoro() {
@@ -155,35 +263,48 @@ async function runCommand(message) {
     const timer = state.timer;
     switch (message.type) {
       case 'START_STUDY':
-        if (timer.status !== 'idle') return state;
+        if (timer.status !== 'idle') throw new Error('A study timer is already active in the website or extension.');
         state.timer = {
           status: 'running',
+          owner: 'extension',
+          sessionId: `extension-${crypto.randomUUID()}`,
           subject: ['Physics', 'Chemistry', 'Mathematics'].includes(message.subject)
             ? message.subject
             : 'Physics',
+          chapterId: null,
+          chapterName: 'General / Mixed',
+          topic: 'Extension stopwatch',
           studyType: ['Theory', 'Practice', 'PYQs', 'Revision', 'Mock Test'].includes(message.studyType)
             ? message.studyType
             : timer.studyType,
           accumulatedSeconds: 0,
           checkpointAt: now,
-          startedAt: now,
-          startTime: localTime(now),
-          date: localDate(now),
+          startedAtMs: now,
+          sessionStartTimeStr: localTime(now),
+          sessionDateStr: localDate(now),
         };
         await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
         break;
       case 'PAUSE_STUDY':
         if (timer.status !== 'running') return state;
-        timer.accumulatedSeconds += Math.max(0, Math.floor((now - timer.checkpointAt) / 1000));
+        if (timer.startedAtMs) {
+          timer.accumulatedSeconds += Math.max(0, Math.floor((now - timer.startedAtMs) / 1000));
+        }
         timer.status = 'paused';
+        timer.startedAtMs = null;
         timer.checkpointAt = null;
         await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
         break;
       case 'RESUME_STUDY':
         if (timer.status !== 'paused') return state;
         timer.status = 'running';
+        timer.owner = timer.owner || 'extension';
+        timer.recoveredAfterRestart = false;
+        timer.startedAtMs = now;
         timer.checkpointAt = now;
-        await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+        if (timer.owner) {
+          await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+        }
         break;
       case 'SET_SUBJECT':
         if (timer.status !== 'idle') return state;
@@ -200,21 +321,19 @@ async function runCommand(message) {
       case 'STOP_STUDY': {
         if (!['running', 'paused'].includes(timer.status)) return state;
         let durationSeconds = timer.accumulatedSeconds;
-        if (timer.status === 'running') {
-          durationSeconds += Math.max(0, Math.floor((now - timer.checkpointAt) / 1000));
+        if (timer.status === 'running' && timer.startedAtMs) {
+          durationSeconds += Math.max(0, Math.floor((now - timer.startedAtMs) / 1000));
         }
         await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
         if (durationSeconds > 0) {
-          state.sessions = [
-            ...state.sessions,
-            {
-              id: `extension-${crypto.randomUUID()}`,
-              date: timer.date,
+          const session = {
+              id: timer.sessionId || `extension-${crypto.randomUUID()}`,
+              date: timer.sessionDateStr || localDate(now),
               subject: timer.subject,
-              chapterId: null,
-              chapterName: 'General / Mixed',
-              topic: 'Extension stopwatch',
-              startTime: timer.startTime,
+              chapterId: timer.chapterId ?? null,
+              chapterName: timer.chapterName || 'General / Mixed',
+              topic: timer.topic || 'Extension stopwatch',
+              startTime: timer.sessionStartTimeStr || localTime(now),
               endTime: localTime(now),
               durationMinutes: Math.floor(durationSeconds / 60),
               durationSeconds,
@@ -223,20 +342,25 @@ async function runCommand(message) {
                 ? message.productivityRating
                 : 3,
               notes: '',
-              source: 'extension',
+              source: timer.owner === 'website' ? 'website-timer-extension-stop' : 'extension',
               createdAt: new Date().toISOString(),
-            },
-          ];
+            };
+          state.sessions = JeeTrackerCore.mergeSessions(state.sessions, [session]);
+          state.pendingSessions = JeeTrackerCore.mergeSessions(state.pendingSessions, [session]);
         }
         state.timer = {
           status: 'idle',
+          owner: null,
           subject: timer.subject,
+          chapterId: null,
+          chapterName: 'General / Mixed',
+          topic: '',
           studyType: timer.studyType || 'Practice',
           accumulatedSeconds: 0,
           checkpointAt: null,
-          startedAt: null,
-          startTime: null,
-          date: null,
+          startedAtMs: null,
+          sessionStartTimeStr: null,
+          sessionDateStr: null,
         };
         break;
       }
@@ -326,7 +450,10 @@ async function updatePanelData(message) {
         state.notes = state.notes.filter((note) => note.id !== message.id);
         break;
       case 'MERGE_WEBSITE_SESSIONS':
-        state.sessions = JeeTrackerCore.mergeSessions(state.sessions, message.sessions || []);
+        if (JeeTrackerCore.isStaleRevision(message.syncRevision, state.websiteRevision)) {
+          throw new Error('The website data changed since this sync began. Sync again to get the latest records.');
+        }
+        applyWebsiteSnapshotToState(state, message);
         if (
           Number.isFinite(message.dailyTargetHours) &&
           message.dailyTargetHours >= 0.5 &&
@@ -334,12 +461,82 @@ async function updatePanelData(message) {
         ) {
           state.settings.dailyTargetHours = message.dailyTargetHours;
         }
-        state.lastSyncAt = new Date().toISOString();
+        await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+        if (state.timer.status === 'running') {
+          await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+        }
+        break;
+      case 'RESERVE_WEBSITE_TIMER': {
+        if (state.timer.status !== 'idle') {
+          throw new Error('A study timer is already active in the website or extension.');
+        }
+        const timer = siteTimer(message.timer);
+        if (timer.status !== 'running') throw new Error('The website timer reservation is invalid.');
+        timer.owner = 'website';
+        state.timer = timer;
+        await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+        break;
+      }
+      case 'UPDATE_WEBSITE_TIMER': {
+        const timer = siteTimer(message.timer);
+        if (timer.status === 'idle') {
+          state.timer = { ...DEFAULT_STATE.timer };
+          await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+          break;
+        }
+        if (state.timer.status === 'idle' || timer.owner !== state.timer.owner) {
+          throw new Error('The active study timer changed. Reload the website before controlling it.');
+        }
+        timer.recoveredAfterRestart = false;
+        state.timer = timer;
+        await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+        if (timer.status === 'running') {
+          await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+        }
+        break;
+      }
+      case 'RELEASE_WEBSITE_TIMER':
+        if (state.timer.owner === 'website') {
+          state.timer = { ...DEFAULT_STATE.timer };
+          await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+        }
         break;
       default:
         return state;
     }
     return saveState(state);
+  });
+}
+
+async function refreshOpenWebsiteTimer() {
+  const tabs = await chrome.tabs.query({ url: `${TRACKER_ORIGIN}/*` });
+  if (!tabs.length) return;
+  const tab = tabs.find((candidate) => candidate.active) || tabs[0];
+  if (tab.id === undefined) throw new Error('Could not verify the open website timer.');
+  let response;
+  try {
+    response = await chrome.tabs.sendMessage(tab.id, { type: 'GET_WEBSITE_DATA' });
+  } catch {
+    throw new Error('Could not verify the open website timer. Reload the Study Tracker tab and try again.');
+  }
+  if (!response?.ok) {
+    throw new Error(response?.error || 'Could not verify the open website timer.');
+  }
+  await enqueue(async () => {
+    const state = await getState();
+    if (state.settings.syncWebsite) {
+      const result = applyWebsiteSnapshotToState(state, response);
+      if (result.stale) return;
+    } else {
+      if (state.timer.status === 'idle' || state.timer.owner === 'website') {
+        state.timer = siteTimer(response.timer);
+      }
+    }
+    await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+    if (state.timer.status === 'running') {
+      await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+    }
+    await saveState(state);
   });
 }
 
@@ -371,14 +568,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 chrome.runtime.onSuspend.addListener(() => {
-  chrome.storage.local.get(STORAGE_KEY).then((stored) => {
-    const state = { ...DEFAULT_STATE, ...(stored[STORAGE_KEY] || {}) };
-    if (state.timer.status === 'running' && state.timer.checkpointAt) {
-      state.timer.accumulatedSeconds += Math.max(
-        0,
-        Math.floor((Date.now() - state.timer.checkpointAt) / 1000),
-      );
-      state.timer.checkpointAt = Date.now();
+  getState().then((state) => {
+    if (state.timer.status === 'running' && state.timer.startedAtMs) {
+      state.timer.accumulatedSeconds += Math.max(0, Math.floor((Date.now() - state.timer.startedAtMs) / 1000));
+      state.timer.startedAtMs = Date.now();
+      state.timer.checkpointAt = state.timer.startedAtMs;
       chrome.storage.local.set({ [STORAGE_KEY]: state });
     }
   });
@@ -427,7 +621,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     ).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
-  if (['UPDATE_SETTINGS', 'ADD_NOTE', 'DELETE_NOTE', 'MERGE_WEBSITE_SESSIONS'].includes(message.type)) {
+  if (['UPDATE_SETTINGS', 'ADD_NOTE', 'DELETE_NOTE', 'MERGE_WEBSITE_SESSIONS', 'RESERVE_WEBSITE_TIMER', 'UPDATE_WEBSITE_TIMER', 'RELEASE_WEBSITE_TIMER'].includes(message.type)) {
     updatePanelData(message)
       .then((state) => sendResponse({ ok: true, state }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
@@ -437,15 +631,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     ensureSession().then(() =>
       enqueue(async () => {
         const state = await getState();
+        let stale = false;
         if (state.settings.syncWebsite) {
-          state.sessions = JeeTrackerCore.mergeSessions(state.sessions, message.sessions || []);
-          if (Number.isFinite(message.dailyTargetHours) && message.dailyTargetHours > 0) {
-            state.settings.dailyTargetHours = message.dailyTargetHours;
+          stale = applyWebsiteSnapshotToState(state, message).stale;
+          if (!stale) {
+            await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+            if (state.timer.status === 'running') {
+              await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+            }
+            await saveState(state);
           }
-          state.lastSyncAt = new Date().toISOString();
+        } else {
+          if (state.timer.status === 'idle' || state.timer.owner === 'website') {
+            state.timer = siteTimer(message.timer);
+          }
+          await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+          if (state.timer.status === 'running') {
+            await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+          }
           await saveState(state);
         }
-        sendResponse({ ok: true, enabled: state.settings.syncWebsite, state });
+        sendResponse({ ok: true, enabled: state.settings.syncWebsite, timerSync: true, stale, state });
       }),
     ).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -454,15 +660,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     ensureSession().then(() =>
       enqueue(async () => {
         const state = await getState();
+        let stale = false;
         if (state.settings.syncWebsite) {
-          state.sessions = JeeTrackerCore.mergeSessions(state.sessions, message.sessions || []);
-          if (Number.isFinite(message.dailyTargetHours) && message.dailyTargetHours > 0) {
-            state.settings.dailyTargetHours = message.dailyTargetHours;
+          stale = applyWebsiteSnapshotToState(state, message).stale;
+          if (!stale) {
+            await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+            if (state.timer.status === 'running') {
+              await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+            }
+            await saveState(state);
           }
-          state.lastSyncAt = new Date().toISOString();
+        } else {
+          if (state.timer.status === 'idle' || state.timer.owner === 'website') {
+            state.timer = siteTimer(message.timer);
+          }
+          await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+          if (state.timer.status === 'running') {
+            await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
+          }
           await saveState(state);
         }
-        sendResponse({ ok: true });
+        sendResponse({ ok: true, enabled: state.settings.syncWebsite, timerSync: true, stale, state });
       }),
     ).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -481,7 +699,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       'SET_POMODORO_MODE',
     ].includes(message.type)
   ) {
-    runCommand(message)
+    const run = message.type === 'START_STUDY'
+      ? refreshOpenWebsiteTimer().then(() => runCommand(message))
+      : runCommand(message);
+    run
       .then((state) => sendResponse({ ok: true, state }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;

@@ -69,8 +69,12 @@ export interface StudySession {
 
 export interface TimerState {
   status: 'idle' | 'running' | 'paused';
+  owner?: 'website' | 'extension' | null;
   subject: Subject;
   chapterId: string | null;
+  chapterName?: string;
+  sessionId?: string;
+  recoveredAfterRestart?: boolean;
   topic: string;
   studyType: StudyType;
   startedAtMs: number | null;
@@ -203,6 +207,7 @@ export interface ParentConnectDetails {
 export interface JeeAppData {
   schemaVersion: number;
   lastUpdated: string;
+  syncRevision?: number;
   settings: UserSettings;
   chapters: Chapter[];
   sessions: StudySession[];

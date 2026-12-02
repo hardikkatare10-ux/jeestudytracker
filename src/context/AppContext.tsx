@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   createInitialAppData,
   createInitialChapters,
@@ -31,6 +31,43 @@ import { addDays, generateId, getAccumulatedActiveSeconds, getNowTimeStr, getTod
 import { getChapterProgressState } from '../utils/calculations';
 
 const STORAGE_KEY = 'jee_command_center_v1';
+
+function requestExtensionTimer(
+  type: 'RESERVE_WEBSITE_TIMER' | 'UPDATE_WEBSITE_TIMER',
+  timer: TimerState
+): Promise<{ ok: boolean; error?: string } | null> {
+  if (document.documentElement.dataset.jeeStudyExtensionBridge !== 'ready') {
+    return Promise.resolve(null);
+  }
+
+  const requestId = generateId('timer-lock');
+  return new Promise((resolve) => {
+    const handleMessage = (event: MessageEvent) => {
+      const message = event.data;
+      if (
+        event.source !== window ||
+        event.origin !== window.location.origin ||
+        message?.source !== 'jee-study-extension' ||
+        message?.type !== 'TIMER_LOCK_RESULT' ||
+        message?.requestId !== requestId
+      ) return;
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', handleMessage);
+      resolve({ ok: Boolean(message.ok), error: message.error });
+    };
+    const timeout = window.setTimeout(() => {
+      window.removeEventListener('message', handleMessage);
+      resolve({ ok: false, error: 'Could not confirm the extension timer lock. Please try again.' });
+    }, 5000);
+    window.addEventListener('message', handleMessage);
+    window.postMessage({
+      source: 'jee-study-website',
+      type,
+      requestId,
+      timer,
+    }, window.location.origin);
+  });
+}
 
 export interface ToastMessage {
   id: string;
@@ -300,11 +337,15 @@ export function migrateDataToV3(parsed: Partial<JeeAppData>): JeeAppData {
   const rawTimer = parsed.timer
     ? { ...DEFAULT_TIMER_STATE, ...parsed.timer }
     : { ...DEFAULT_TIMER_STATE };
+  if (rawTimer.status !== 'idle' && !rawTimer.sessionId) {
+    rawTimer.sessionId = generateId('ses');
+  }
 
   if ((parsed.schemaVersion ?? 1) >= 3 && rawChapters.length > 0) {
     return {
       schemaVersion: parsed.schemaVersion ?? 3,
       lastUpdated: parsed.lastUpdated ?? fallback.lastUpdated,
+      syncRevision: parsed.syncRevision,
       settings: baseSettings,
       chapters: normalizeChapters(rawChapters),
       sessions: rawSessions,
@@ -420,6 +461,7 @@ export function migrateDataToV3(parsed: Partial<JeeAppData>): JeeAppData {
   return {
     schemaVersion: 3,
     lastUpdated: parsed.lastUpdated ?? fallback.lastUpdated,
+    syncRevision: parsed.syncRevision,
     settings: { ...baseSettings, syllabusVersion: migratedSyllabusVersion },
     chapters: migratedChapters,
     sessions: remapRecords(rawSessions, (record) => `${record.topic} ${record.notes}`),
@@ -537,6 +579,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<JeeAppData>(() => loadFromStorage());
+  const skipStoragePersistRef = useRef(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -547,14 +590,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('jee-extension-sync-updated', reloadAfterExtensionSync);
   }, []);
 
+  useEffect(() => {
+    const reloadAfterOtherTabUpdate = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        skipStoragePersistRef.current = true;
+        setData(migrateDataToV3(JSON.parse(event.newValue) as Partial<JeeAppData>));
+      } catch (error) {
+        console.error('Could not reload JEE study data changed in another tab:', error);
+      }
+    };
+    window.addEventListener('storage', reloadAfterOtherTabUpdate);
+    return () => window.removeEventListener('storage', reloadAfterOtherTabUpdate);
+  }, []);
+
   // Persist to LocalStorage automatically on every change
   useEffect(() => {
+    if (skipStoragePersistRef.current) {
+      skipStoragePersistRef.current = false;
+      return;
+    }
     try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      let storedRevision = 0;
+      if (stored) {
+        try {
+          storedRevision = Number((JSON.parse(stored) as Partial<JeeAppData>).syncRevision) || 0;
+        } catch {
+          storedRevision = 0;
+        }
+      }
       const payload: JeeAppData = {
         ...data,
         lastUpdated: getTodayStr(),
+        syncRevision: Math.max(Date.now(), (Number(data.syncRevision) || 0) + 1, storedRevision + 1),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      window.dispatchEvent(new Event('jee-study-data-updated'));
     } catch (err) {
       console.error('Failed to persist JEE Command Center state:', err);
     }
@@ -912,80 +984,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // TIMER & STUDY SESSIONS
   const startTimer = useCallback(
-    (config: { subject: Subject; chapterId: string | null; topic: string; studyType: StudyType }) => {
+    async (config: { subject: Subject; chapterId: string | null; topic: string; studyType: StudyType }) => {
+      if (loadFromStorage().timer.status !== 'idle') {
+        showToast('A study timer is already active. Pause or stop it before starting another.', 'warning');
+        return;
+      }
       const now = Date.now();
+      const timer: TimerState = {
+        status: 'running',
+        owner: 'website',
+        sessionId: generateId('ses'),
+        subject: config.subject,
+        chapterId: config.chapterId,
+        topic: config.topic,
+        studyType: config.studyType,
+        startedAtMs: now,
+        accumulatedSeconds: 0,
+        sessionStartTimeStr: getNowTimeStr(),
+        sessionDateStr: getTodayStr(),
+      };
+      const reservation = await requestExtensionTimer('RESERVE_WEBSITE_TIMER', timer);
+      if (reservation && !reservation.ok) {
+        showToast(reservation.error || 'Another study timer is active.', 'warning');
+        return;
+      }
+      if (loadFromStorage().timer.status !== 'idle') {
+        window.postMessage({
+          source: 'jee-study-website',
+          type: 'RELEASE_WEBSITE_TIMER',
+        }, window.location.origin);
+        showToast('A study timer was started in another tab. The new timer was not started.', 'warning');
+        return;
+      }
       setNowTick(now);
-      setData((prev) => ({
-        ...prev,
-        timer: {
-          status: 'running',
-          subject: config.subject,
-          chapterId: config.chapterId,
-          topic: config.topic,
-          studyType: config.studyType,
-          startedAtMs: now,
-          accumulatedSeconds: 0,
-          sessionStartTimeStr: getNowTimeStr(),
-          sessionDateStr: getTodayStr(),
-        },
-      }));
+      setData((prev) => ({ ...prev, timer }));
       showToast('Study timer started');
     },
     [showToast]
   );
 
-  const pauseTimer = useCallback(() => {
+  const pauseTimer = useCallback(async () => {
+    const current = loadFromStorage().timer;
+    if (current.status !== 'running' || !current.startedAtMs) return;
     const now = Date.now();
-    setData((prev) => {
-      if (prev.timer.status !== 'running' || !prev.timer.startedAtMs) return prev;
-      return {
-        ...prev,
-        timer: {
-          ...prev.timer,
-          status: 'paused',
-          startedAtMs: null,
-          accumulatedSeconds: getAccumulatedActiveSeconds(prev.timer, now),
-        },
-      };
-    });
-  }, []);
+    const timer: TimerState = {
+      ...current,
+      status: 'paused',
+      startedAtMs: null,
+      accumulatedSeconds: getAccumulatedActiveSeconds(current, now),
+    };
+    const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', timer);
+    if (response && !response.ok) {
+      showToast(response.error || 'Could not synchronize the timer pause.', 'warning');
+      return;
+    }
+    setData((prev) => prev.timer.status === 'running'
+      ? { ...prev, timer }
+      : prev);
+  }, [showToast]);
 
-  const resumeTimer = useCallback(() => {
+  const resumeTimer = useCallback(async () => {
+    const current = loadFromStorage().timer;
+    if (current.status !== 'paused') return;
     const now = Date.now();
+    const timer: TimerState = {
+      ...current,
+      status: 'running',
+      startedAtMs: now,
+      recoveredAfterRestart: false,
+    };
+    const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', timer);
+    if (response && !response.ok) {
+      showToast(response.error || 'Could not synchronize the timer resume.', 'warning');
+      return;
+    }
     setNowTick(now);
-    setData((prev) => {
-      if (prev.timer.status !== 'paused') return prev;
-      return {
-        ...prev,
-        timer: {
-          ...prev.timer,
-          status: 'running',
-          startedAtMs: now,
-        },
-      };
-    });
-  }, []);
+    setData((prev) => prev.timer.status === 'paused'
+      ? { ...prev, timer }
+      : prev);
+  }, [showToast]);
 
-  const discardTimer = useCallback(() => {
+  const discardTimer = useCallback(async () => {
+    const current = loadFromStorage().timer;
+    if (current.status === 'idle') return;
+    const timer: TimerState = { ...DEFAULT_TIMER_STATE };
+    const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', timer);
+    if (response && !response.ok) {
+      showToast(response.error || 'Could not synchronize discarding the timer.', 'warning');
+      return;
+    }
     setData((prev) => ({
       ...prev,
-      timer: { ...DEFAULT_TIMER_STATE },
+      timer,
     }));
     showToast('Timer discarded', 'info');
   }, [showToast]);
 
   const stopAndSaveTimer = useCallback(
-    (rating: 1 | 2 | 3 | 4 | 5, notes: string) => {
+    async (rating: 1 | 2 | 3 | 4 | 5, notes: string) => {
+      const current = loadFromStorage().timer;
+      if (current.status === 'idle') return;
+      const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', { ...DEFAULT_TIMER_STATE });
+      if (response && !response.ok) {
+        showToast(response.error || 'Could not synchronize stopping the timer.', 'warning');
+        return;
+      }
       const now = Date.now();
       setData((prev) => {
         const t = prev.timer;
-        if (t.status === 'idle') return prev;
+        if (
+          t.status === 'idle' ||
+          t.sessionStartTimeStr !== current.sessionStartTimeStr ||
+          t.sessionDateStr !== current.sessionDateStr
+        ) return prev;
         const totalSecs = getAccumulatedActiveSeconds(t, now);
         const durationMinutes = Math.floor(totalSecs / 60);
         const chapter = prev.chapters.find((c) => c.id === t.chapterId);
 
         const newSession: StudySession = {
-          id: generateId('ses'),
+          id: t.sessionId || generateId('ses'),
           date: t.sessionDateStr || getTodayStr(),
           subject: t.subject,
           chapterId: t.chapterId,

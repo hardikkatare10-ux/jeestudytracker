@@ -161,3 +161,196 @@ test('settings and notes are validated and saved through the serialized state wo
   assert.equal(invalid.ok, false);
   assert.equal((await worker.send('GET_STATE')).state.settings.dailyTargetHours, 8);
 });
+
+test('website snapshots replace stale records and propagate edits and deletions by revision', async () => {
+  const worker = createWorker();
+  const original = [
+    { id: 'website-a', subject: 'Physics', date: '2026-12-02', durationSeconds: 30, topic: 'Old' },
+    { id: 'website-b', subject: 'Chemistry', date: '2026-12-01', durationSeconds: 60 },
+  ];
+  await worker.send('WEBSITE_CONNECTED', {
+    sessions: original,
+    syncRevision: 10,
+    timer: { status: 'idle' },
+  });
+
+  const edited = {
+    ...original[0],
+    subject: 'Mathematics',
+    chapterId: 'integrals',
+    chapterName: 'Integrals',
+    topic: 'Definite integrals',
+    studyType: 'PYQs',
+    startTime: '08:00',
+    endTime: '08:30',
+    durationSeconds: 1800,
+    productivityRating: 5,
+    notes: 'Edited on the website',
+  };
+  await worker.send('WEBSITE_SNAPSHOT', {
+    sessions: [edited],
+    syncRevision: 11,
+    timer: { status: 'idle' },
+  });
+  let state = (await worker.send('GET_STATE')).state;
+  assert.deepEqual(state.sessions, [edited]);
+
+  const stale = await worker.send('WEBSITE_SNAPSHOT', {
+    sessions: original,
+    syncRevision: 10,
+    timer: { status: 'idle' },
+  });
+  assert.equal(stale.stale, true);
+  state = (await worker.send('GET_STATE')).state;
+  assert.deepEqual(state.sessions, [edited]);
+});
+
+test('extension sessions stay pending until website acknowledgement and are not resurrected after deletion', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Physics' });
+  worker.clock.now += 3_000;
+  const stopped = await worker.send('STOP_STUDY');
+  const extensionSession = stopped.state.pendingSessions[0];
+  assert.equal(extensionSession.durationSeconds, 3);
+
+  await worker.send('WEBSITE_SNAPSHOT', {
+    sessions: [extensionSession],
+    syncRevision: 1,
+    timer: { status: 'idle' },
+  });
+  let state = (await worker.send('GET_STATE')).state;
+  assert.equal(state.pendingSessions.length, 0);
+  assert.equal(JSON.stringify(state.sessions), JSON.stringify([extensionSession]));
+
+  await worker.send('WEBSITE_SNAPSHOT', {
+    sessions: [],
+    syncRevision: 2,
+    timer: { status: 'idle' },
+  });
+  state = (await worker.send('GET_STATE')).state;
+  assert.equal(state.sessions.length, 0);
+  assert.equal(state.pendingSessions.length, 0);
+});
+
+test('website and extension timer starts share one serialized active-timer lock', async () => {
+  const worker = createWorker();
+  const reserved = await worker.send('RESERVE_WEBSITE_TIMER', {
+    timer: {
+      status: 'running',
+      subject: 'Mathematics',
+      chapterId: 'integrals',
+      chapterName: 'Integrals',
+      topic: 'Practice',
+      studyType: 'Practice',
+      startedAtMs: worker.clock.now,
+      accumulatedSeconds: 0,
+      sessionStartTimeStr: '09:00',
+      sessionDateStr: '2026-12-02',
+    },
+  });
+  assert.equal(reserved.state.timer.owner, 'website');
+
+  const rejected = await worker.send('START_STUDY', { subject: 'Physics' });
+  assert.equal(rejected.ok, false);
+  assert.equal((await worker.send('GET_STATE')).state.timer.subject, 'Mathematics');
+});
+
+test('website timer can be paused, resumed, and stopped from the extension without changing its session identity', async () => {
+  const worker = createWorker();
+  const sessionId = 'ses-website-timer-1';
+  await worker.send('WEBSITE_CONNECTED', {
+    syncRevision: 1,
+    sessions: [],
+    timer: {
+      status: 'running',
+      owner: 'website',
+      sessionId,
+      subject: 'Mathematics',
+      chapterId: 'integrals',
+      chapterName: 'Integrals',
+      topic: 'Definite integrals',
+      studyType: 'PYQs',
+      startedAtMs: worker.clock.now,
+      accumulatedSeconds: 0,
+      sessionStartTimeStr: '09:00',
+      sessionDateStr: '2026-12-02',
+    },
+  });
+
+  worker.clock.now += 10_000;
+  const paused = await worker.send('PAUSE_STUDY');
+  assert.equal(paused.state.timer.owner, 'website');
+  assert.equal(paused.state.timer.accumulatedSeconds, 10);
+  worker.clock.now += 60_000;
+  await worker.send('RESUME_STUDY');
+  worker.clock.now += 5_000;
+  const stopped = await worker.send('STOP_STUDY', { productivityRating: 5 });
+
+  assert.equal(stopped.state.pendingSessions[0].id, sessionId);
+  assert.equal(stopped.state.pendingSessions[0].chapterId, 'integrals');
+  assert.equal(stopped.state.pendingSessions[0].topic, 'Definite integrals');
+  assert.equal(stopped.state.pendingSessions[0].studyType, 'PYQs');
+  assert.equal(stopped.state.pendingSessions[0].durationSeconds, 15);
+});
+
+test('website timer updates from its own controls retain the extension timer lock', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Chemistry' });
+  const state = (await worker.send('GET_STATE')).state;
+  const pausedTimer = {
+    ...state.timer,
+    status: 'paused',
+    startedAtMs: null,
+    accumulatedSeconds: 12,
+  };
+  const paused = await worker.send('UPDATE_WEBSITE_TIMER', { timer: pausedTimer });
+  assert.equal(paused.state.timer.owner, 'extension');
+  assert.equal(paused.state.timer.status, 'paused');
+
+  const resumed = await worker.send('UPDATE_WEBSITE_TIMER', {
+    timer: { ...pausedTimer, status: 'running', startedAtMs: worker.clock.now + 1 },
+  });
+  assert.equal(resumed.state.timer.owner, 'extension');
+  assert.equal(resumed.state.timer.status, 'running');
+});
+
+test('a website timer stops at its last checkpoint after browser restart instead of counting closed time', async () => {
+  const worker = createWorker();
+  const sessionId = 'ses-website-restart';
+  await worker.send('WEBSITE_CONNECTED', {
+    syncRevision: 1,
+    sessions: [],
+    timer: {
+      status: 'running',
+      owner: 'website',
+      sessionId,
+      subject: 'Physics',
+      startedAtMs: worker.clock.now,
+      accumulatedSeconds: 0,
+      sessionStartTimeStr: '09:00',
+      sessionDateStr: '2026-12-02',
+    },
+  });
+  worker.clock.now += 35_000;
+  await worker.alarm('jee-study-timer-checkpoint');
+  worker.clock.now += 60 * 60 * 1000;
+  for (const key of Object.keys(worker.session)) delete worker.session[key];
+
+  const recovered = await worker.startup();
+  assert.equal(recovered.state.timer.status, 'paused');
+  assert.equal(recovered.state.timer.accumulatedSeconds, 35);
+  assert.equal(recovered.state.timer.recoveredAfterRestart, true);
+
+  const staleRunningSnapshot = await worker.send('WEBSITE_SNAPSHOT', {
+    syncRevision: 2,
+    sessions: [],
+    timer: {
+      ...recovered.state.timer,
+      status: 'running',
+      recoveredAfterRestart: false,
+      startedAtMs: worker.clock.now - 60 * 60 * 1000,
+    },
+  });
+  assert.equal(staleRunningSnapshot.state.timer.status, 'paused');
+  assert.equal(staleRunningSnapshot.state.timer.accumulatedSeconds, 35);
+});
