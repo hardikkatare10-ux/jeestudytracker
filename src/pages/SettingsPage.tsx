@@ -236,7 +236,7 @@ export const SettingsPage: React.FC = () => {
               Browser extension
             </div>
             <p className="text-xs leading-5 text-slate-600">
-              The optional Manifest V3 extension opens the dashboard or a selected study page and includes a keyboard shortcut. It does not read browsing activity or request access to your study data.
+              The optional Manifest V3 extension opens alongside your current tab as a study sidebar. It records stopwatch sessions locally and can synchronize those sessions with the tracker when its website is already open.
             </p>
             <ol className="list-decimal space-y-1 pl-5 text-xs leading-5 text-slate-600">
               <li>Download or clone the project and open <code>chrome://extensions</code> (or <code>brave://extensions</code> / <code>edge://extensions</code>).</li>

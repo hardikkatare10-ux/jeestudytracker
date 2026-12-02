@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "JEE Study Tracker",
   "short_name": "JEE Tracker",
-  "version": "1.0.0",
-  "description": "Open your JEE Study Tracker dashboard or a selected study page.",
+  "version": "1.1.0",
+  "description": "Track JEE study sessions, goals, Pomodoro sessions, notes, and analytics in a browser sidebar.",
   "browser_specific_settings": {
     "gecko": {
       "id": "jee-study-tracker@jeestudytracker.vercel.app",
@@ -17,8 +17,12 @@
     "128": "icons/icon-128.png"
   },
   "action": {
+    "default_title": "Open JEE Study Tracker sidebar"
+  },
+  "sidebar_action": {
     "default_title": "JEE Study Tracker",
-    "default_popup": "popup.html"
+    "default_panel": "sidepanel.html",
+    "open_at_install": false
   },
   "background": {
     "scripts": ["background.js"]
@@ -29,8 +33,16 @@
         "default": "Ctrl+Shift+Y",
         "mac": "Command+Shift+Y"
       },
-      "description": "Open the JEE Study Tracker"
+      "description": "Open the JEE Study Tracker sidebar"
     }
   },
-  "permissions": ["storage"]
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["https://jeestudytracker.vercel.app/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://jeestudytracker.vercel.app/*"],
+      "js": ["website-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }

@@ -31,7 +31,7 @@ The Mock Tests page links to a timed 75-question exam experience at `/mock-exam`
 
 The production site is a Progressive Web App with a web manifest, branded PNG icons, and a service worker. It caches the application shell and static assets only; it does not cache `/api` requests or student records. Install from the browser menu on supported browsers, or use the install prompt in Settings when the browser provides one. The service worker does not clear or migrate LocalStorage during updates.
 
-The optional Chromium Manifest V3 extension is maintained separately in [extension](extension/README.md). It opens the deployed dashboard or a page selected in its popup and requests only the `storage` permission. Firefox has a separate manifest for packaging.
+The optional Chromium Manifest V3 extension is maintained separately in [extension](extension/README.md). Clicking its toolbar icon opens a Chrome side panel beside the current tab. The panel includes a persistent study timer, analytics, Pomodoro timer, notes, settings, and optional sync with an already-open tracker website.
 
 ## Daily Parent Report
 

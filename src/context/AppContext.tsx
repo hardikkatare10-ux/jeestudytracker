@@ -541,6 +541,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
+  useEffect(() => {
+    const reloadAfterExtensionSync = () => setData(loadFromStorage());
+    window.addEventListener('jee-extension-sync-updated', reloadAfterExtensionSync);
+    return () => window.removeEventListener('jee-extension-sync-updated', reloadAfterExtensionSync);
+  }, []);
+
   // Persist to LocalStorage automatically on every change
   useEffect(() => {
     try {

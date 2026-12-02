@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>JEE Study Tracker</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <img src="icons/icon-48.png" width="36" height="36" alt="" />
+      <div class="brand"><strong>JEE Tracker</strong><span>Study companion</span></div>
+      <span class="live-dot" aria-label="Ready"></span>
+    </header>
+    <nav class="tabs" aria-label="Tracker sections">
+      <button class="tab active" data-view="overview">Overview</button>
+      <button class="tab" data-view="timer">Timer</button>
+      <button class="tab" data-view="analytics">Analytics</button>
+      <button class="tab" data-view="pomodoro">Focus</button>
+      <button class="tab" data-view="notes">Notes</button>
+      <button class="tab" data-view="settings">Settings</button>
+    </nav>
+    <main>
+      <section class="view active" id="view-overview">
+        <div class="greeting"><div><p class="eyebrow" id="today-label"></p><h1>Your progress</h1></div><button id="overview-theme" class="icon-button" aria-label="Toggle theme">☼</button></div>
+        <div class="hero-card">
+          <div class="hero-head"><span>Today's focused time</span><span class="live-pill" id="timer-live">READY</span></div>
+          <strong id="today-duration" class="hero-time">00:00:00</strong>
+          <div class="target-track"><span id="target-fill"></span></div>
+          <div class="target-meta"><span id="target-caption">0% of daily target</span><button class="text-button" data-go="settings">Edit goal</button></div>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><span>Daily target</span><strong id="target-value">6 hr</strong><small>focused study</small></article>
+          <article class="stat-card"><span>Current streak</span><strong id="streak-value">0 days</strong><small>consecutive days</small></article>
+        </div>
+        <article class="card"><div class="card-heading"><div><h2>Subject split</h2><p>Recorded focus today</p></div><button class="text-button" data-go="timer">Start timer</button></div><div id="subject-summary" class="subject-list"></div></article>
+        <article class="card"><div class="card-heading"><div><h2>Quick start</h2><p>Log real focused time</p></div></div><div class="quick-row"><select id="quick-subject" aria-label="Choose subject"><option>Physics</option><option>Chemistry</option><option>Mathematics</option></select><button class="primary-button" id="quick-start">Start studying</button></div></article>
+        <p id="sync-overview" class="muted sync-line"></p>
+      </section>
+
+      <section class="view" id="view-timer">
+        <p class="eyebrow" id="timer-date"></p><h1>Study timer</h1>
+        <article class="timer-card">
+          <span class="timer-label" id="timer-state-label">Ready when you are</span>
+          <strong id="stopwatch" class="stopwatch">00:00:00</strong>
+          <label class="field-label" for="timer-subject">Subject</label>
+          <select id="timer-subject"><option>Physics</option><option>Chemistry</option><option>Mathematics</option></select>
+          <label class="field-label" for="timer-study-type">Study type</label>
+          <select id="timer-study-type"><option>Theory</option><option>Practice</option><option>PYQs</option><option>Revision</option><option>Mock Test</option></select>
+          <label class="field-label" for="productivity-rating">Productivity rating when saving</label>
+          <select id="productivity-rating"><option value="1">1 · Low</option><option value="2">2</option><option value="3" selected>3 · Steady</option><option value="4">4</option><option value="5">5 · Excellent</option></select>
+          <div class="timer-actions">
+            <button class="primary-button" id="timer-start">Start</button>
+            <button class="secondary-button" id="timer-pause" hidden>Pause</button>
+            <button class="secondary-button" id="timer-resume" hidden>Resume</button>
+            <button class="stop-button" id="timer-stop" hidden>Stop &amp; save</button>
+          </div>
+          <p class="muted center">Your timer keeps running when this panel closes.</p>
+        </article>
+        <article class="card compact"><h2>Today's sessions</h2><div id="recent-sessions" class="session-list"></div></article>
+      </section>
+
+      <section class="view" id="view-analytics">
+        <p class="eyebrow">YOUR CONSISTENCY</p><h1>Study analytics</h1>
+        <div class="stats-grid">
+          <article class="stat-card"><span>Today</span><strong id="analytics-today">0 min</strong><small>focused time</small></article>
+          <article class="stat-card"><span>This month</span><strong id="analytics-month">0 hr</strong><small>recorded focus</small></article>
+        </div>
+        <article class="card"><div class="card-heading"><div><h2>Last 7 days</h2><p>Actual saved sessions</p></div></div><div class="chart" id="week-chart"></div></article>
+        <article class="card"><div class="card-heading"><div><h2>Subject distribution</h2><p>This month</p></div></div><div id="analytics-subjects" class="subject-list"></div></article>
+        <article class="card comparison"><span>Daily average (7 days)</span><strong id="week-average">0 min</strong><small id="comparison-text">Compared with the preceding 7 days</small></article>
+      </section>
+
+      <section class="view" id="view-pomodoro">
+        <p class="eyebrow">FOCUS IN INTERVALS</p><h1>Pomodoro</h1>
+        <article class="timer-card pomo-card">
+          <div class="mode-switch"><button data-mode="focus" class="mode active">Focus</button><button data-mode="short" class="mode">Short break</button><button data-mode="long" class="mode">Long break</button></div>
+          <strong id="pomodoro-clock" class="stopwatch">25:00</strong>
+          <span class="timer-label" id="pomodoro-label">Ready for a focus block?</span>
+          <div class="timer-actions"><button class="primary-button" id="pomo-start">Start</button><button class="secondary-button" id="pomo-pause" hidden>Pause</button><button class="secondary-button" id="pomo-reset">Reset</button></div>
+        </article>
+        <article class="card"><div class="card-heading"><div><h2>Session lengths</h2><p>Customize your focus rhythm</p></div></div><div class="duration-grid"><label>Focus, min<input id="focus-minutes" type="number" min="1" max="180"></label><label>Short break<input id="short-minutes" type="number" min="1" max="60"></label><label>Long break<input id="long-minutes" type="number" min="1" max="90"></label></div><button class="secondary-button full-button" id="save-durations">Save durations</button></article>
+        <article class="card compact"><div class="card-heading"><h2>Completed focus blocks</h2><strong id="pomo-count">0</strong></div><p class="muted">Saved completion history</p></article>
+      </section>
+
+      <section class="view" id="view-notes">
+        <p class="eyebrow">IDEAS, FORMULAS, REMINDERS</p><h1>Quick notes</h1>
+        <form id="note-form" class="card note-form"><label class="field-label" for="note-input">Add a note</label><textarea id="note-input" maxlength="500" rows="4" placeholder="Capture a formula, a doubt, or a revision reminder..." required></textarea><div class="form-footer"><span id="note-count">0 / 500</span><button class="primary-button" type="submit">Save note</button></div></form>
+        <div id="notes-list" class="notes-list"></div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1>
+        <article class="card settings-card">
+          <label class="field-label" for="daily-target">Daily study target</label><div class="input-suffix"><input id="daily-target" type="number" min="0.5" max="24" step="0.5"><span>hours</span></div>
+          <label class="field-label" for="theme-select">Appearance</label><select id="theme-select"><option value="light">Light</option><option value="dark">Dark</option></select>
+          <label class="toggle-row"><span><strong>Pomodoro notifications</strong><small>Notify when a focus interval ends</small></span><input id="notifications-toggle" type="checkbox"></label>
+          <label class="toggle-row"><span><strong>Website synchronization</strong><small>Merge sessions when the tracker website is open</small></span><input id="sync-toggle" type="checkbox"></label>
+          <button class="primary-button full-button" id="save-settings">Save settings</button>
+          <button class="secondary-button full-button" id="sync-now">Sync with open website</button>
+          <p id="sync-status" class="muted sync-line">Synchronization never opens a new tab.</p>
+        </article>
+        <article class="card compact"><h2>About</h2><p class="muted">Your study records stay in this browser. Extension sessions sync to the website only when you choose sync and already have the tracker open.</p></article>
+      </section>
+    </main>
+    <script src="core.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>
