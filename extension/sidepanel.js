@@ -17,6 +17,9 @@ async function loadState() {
 }
 
 async function command(type, extra = {}) {
+  statusMessage = '';
+  setText('timer-status', '');
+  setText('sync-status', '');
   const response = await chrome.runtime.sendMessage({ type, ...extra });
   if (!response?.ok) throw new Error(response?.error || 'The timer action failed.');
   state = response.state;
@@ -45,6 +48,7 @@ async function updatePanelData(type, extra = {}) {
 function reportError(error) {
   statusMessage = error?.message || String(error);
   $('sync-status').textContent = statusMessage;
+  $('timer-status').textContent = statusMessage;
 }
 
 function applyTheme() {
@@ -276,7 +280,13 @@ function render() {
     ? `Last website sync: ${new Date(state.lastSyncAt).toLocaleString()}`
     : 'Website sync has not run yet.';
   setText('sync-overview', lastSync);
-  if (!statusMessage) setText('sync-status', lastSync);
+  if (statusMessage) {
+    setText('sync-status', statusMessage);
+    setText('timer-status', statusMessage);
+  } else {
+    setText('sync-status', lastSync);
+    setText('timer-status', '');
+  }
 }
 
 function setView(view) {

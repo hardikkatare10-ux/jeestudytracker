@@ -7,7 +7,7 @@ import './core.js';
 
 const source = readFileSync(new URL('./background.js', import.meta.url), 'utf8');
 
-function createWorker() {
+function createWorker({ tabsQuery } = {}) {
   const clock = { now: new Date(2026, 11, 2, 9, 0, 0).getTime() };
   const local = {};
   const session = {};
@@ -36,7 +36,7 @@ function createWorker() {
     },
     notifications: { create: async () => undefined },
     sidePanel: { setPanelBehavior: async () => undefined, open: async () => undefined },
-    tabs: { query: async () => [] },
+    tabs: { query: tabsQuery || (async () => []) },
     runtime: {
       onInstalled: addEvent('installed'),
       onStartup: addEvent('startup'),
@@ -253,6 +253,19 @@ test('website and extension timer starts share one serialized active-timer lock'
   const rejected = await worker.send('START_STUDY', { subject: 'Physics' });
   assert.equal(rejected.ok, false);
   assert.equal((await worker.send('GET_STATE')).state.timer.subject, 'Mathematics');
+});
+
+test('a failed website timer check rejects Start without silently starting another timer', async () => {
+  const worker = createWorker({
+    tabsQuery: async () => {
+      throw new Error('Website timer access failed.');
+    },
+  });
+
+  const response = await worker.send('START_STUDY', { subject: 'Physics' });
+  assert.equal(response.ok, false);
+  assert.match(response.error, /Website timer access failed/);
+  assert.equal((await worker.send('GET_STATE')).state.timer.status, 'idle');
 });
 
 test('website timer can be paused, resumed, and stopped from the extension without changing its session identity', async () => {

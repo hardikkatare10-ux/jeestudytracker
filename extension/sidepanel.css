@@ -91,6 +91,9 @@ select:focus, input:focus, textarea:focus { border-color: var(--blue); box-shado
 .stop-button { border: 1px solid #f1d1d1; color: #b4232d; background: #fff3f2; }
 .full-button { width: 100%; margin-top: 9px; }
 .sync-line { min-height: 14px; margin: 10px 2px 0; font-size: 10px; }
+.action-status { margin: 10px 0 0; padding: 8px; border-radius: 8px; color: #a3212a; background: #fff0ef; font-size: 10px; line-height: 1.45; text-align: left; }
+:root[data-theme="dark"] .action-status { color: #ffaaa9; background: #3a232b; }
+.action-status:empty { display: none; }
 .muted { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .timer-card { padding: 22px 15px 15px; text-align: center; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); }
 .timer-label { display: block; color: var(--muted); font-size: 11px; }
