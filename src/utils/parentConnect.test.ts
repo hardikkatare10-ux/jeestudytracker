@@ -7,7 +7,7 @@ import {
   isParentConnectConfigured,
   normalizeIndianMobile,
 } from './parentConnect';
-import { getPomodoroCompletedCount, POMODORO_STORAGE_KEY } from './pomodoroStorage';
+import { getPomodoroCompletedCount, getPomodoroHistorySnapshot, POMODORO_STORAGE_KEY } from './pomodoroStorage';
 
 test('Indian mobile numbers are normalized and invalid numbers are rejected', () => {
   assert.equal(normalizeIndianMobile('98765 43210'), '+919876543210');
@@ -129,6 +129,10 @@ test('Pomodoro totals are reported only for dates with trustworthy date history'
     assert.equal(getPomodoroCompletedCount('2026-11-28'), null);
     assert.equal(getPomodoroCompletedCount('2026-11-29'), 1);
     assert.equal(getPomodoroCompletedCount('2026-11-30'), 2);
+    assert.deepEqual(getPomodoroHistorySnapshot(), {
+      completedDates: ['2026-11-30', '2026-11-30', '2026-11-29'],
+      historyTrackingFrom: '2026-11-29',
+    });
   } finally {
     if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
     else Reflect.deleteProperty(globalThis, 'localStorage');

@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initializePwaInstall } from './utils/pwaInstall';
 
 // Convert URLs created by the former HashRouter before BrowserRouter starts.
 // Example: /#/syllabus?subject=Physics -> /syllabus?subject=Physics
@@ -37,5 +38,6 @@ const migrateLegacyHashRoute = (): void => {
 };
 
 migrateLegacyHashRoute();
+initializePwaInstall();
 
 createRoot(document.getElementById('root')!).render(<App />);

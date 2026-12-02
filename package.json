@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:question-bank": "node scripts/build-question-bank.mjs",
+    "test:parent-report": "tsx --test src/utils/parentReportScheduler.test.ts src/utils/dailyReportImage.test.ts src/utils/parentConnect.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

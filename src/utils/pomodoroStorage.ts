@@ -17,6 +17,11 @@ export interface PomodoroStoredState {
   muted: boolean;
 }
 
+export interface PomodoroHistorySnapshot {
+  completedDates: string[];
+  historyTrackingFrom: string;
+}
+
 export const DEFAULT_POMODORO_STATE: PomodoroStoredState = {
   mode: 'focus',
   status: 'idle',
@@ -66,6 +71,29 @@ export function getPomodoroCompletedCount(date: string): number | null {
       return null;
     }
     return state.completedDates.filter((completedDate) => completedDate === date).length;
+  } catch {
+    return null;
+  }
+}
+
+export function getPomodoroHistorySnapshot(): PomodoroHistorySnapshot | null {
+  try {
+    const raw = localStorage.getItem(POMODORO_STORAGE_KEY);
+    if (!raw) return null;
+    const state = JSON.parse(raw) as Partial<PomodoroStoredState>;
+    if (
+      !Array.isArray(state.completedDates) ||
+      typeof state.historyTrackingFrom !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(state.historyTrackingFrom)
+    ) {
+      return null;
+    }
+    return {
+      completedDates: state.completedDates.filter(
+        (date): date is string => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date),
+      ),
+      historyTrackingFrom: state.historyTrackingFrom,
+    };
   } catch {
     return null;
   }

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Upload, RotateCcw, Save, Check, Trash2 } from 'lucide-react';
+import { Download, Upload, RotateCcw, Save, Check, Trash2, Smartphone, Puzzle, ExternalLink } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { validateImportedData } from '../utils/calculations';
 import { getTodayStr } from '../utils/dateUtils';
 import { isParentConnectConfigured, normalizeIndianMobile } from '../utils/parentConnect';
+import { canPromptPwaInstall, isPwaInstalled, promptPwaInstall, subscribeToPwaInstall } from '../utils/pwaInstall';
+import { DailyParentReportSection } from '../components/DailyParentReportSection';
 
 export const SettingsPage: React.FC = () => {
   const { data, updateSettings, importAppData, resetAppData, requestConfirm, showToast } = useApp();
@@ -23,7 +25,14 @@ export const SettingsPage: React.FC = () => {
   const [studentMobile, setStudentMobile] = useState(data.settings.parentConnect?.studentMobile || '');
   const [parentName, setParentName] = useState(data.settings.parentConnect?.parentName || '');
   const [parentWhatsAppMobile, setParentWhatsAppMobile] = useState(data.settings.parentConnect?.parentWhatsAppMobile || '');
+  const [pwaInstalled, setPwaInstalled] = useState(isPwaInstalled);
+  const [installPromptAvailable, setInstallPromptAvailable] = useState(canPromptPwaInstall);
   const parentConnectConfigured = isParentConnectConfigured(data.settings.parentConnect);
+
+  useEffect(() => subscribeToPwaInstall(() => {
+    setPwaInstalled(isPwaInstalled());
+    setInstallPromptAvailable(canPromptPwaInstall());
+  }), []);
 
   useEffect(() => {
     const details = data.settings.parentConnect;
@@ -71,6 +80,18 @@ export const SettingsPage: React.FC = () => {
       },
     });
   };
+
+  const handleInstallPwa = async () => {
+    try {
+      const result = await promptPwaInstall();
+      if (result === 'accepted') showToast('JEE Study Tracker is being installed.');
+      else if (result === 'dismissed') showToast('Installation was cancelled. You can install it later.', 'info');
+    } catch (error) {
+      console.error('PWA installation prompt failed:', error);
+      showToast('The browser could not start installation. Use its menu to install the app.', 'warning');
+    }
+  };
+
   const themes = [
     { id: 'light', title: 'Light Mode' },
     { id: 'dark', title: 'Dark Mode' },
@@ -149,10 +170,19 @@ export const SettingsPage: React.FC = () => {
     requestConfirm({
       title: 'Reset Application Data',
       message:
-        'This will permanently erase your study records, chapter progress, tasks, backlog, mock tests, habits, notes, settings, active timed exam, question-use history, and timed-test history from this browser. The question-bank files will remain available. Consider exporting a JSON backup first.',
+        'This will permanently erase your study records, chapter progress, tasks, backlog, mock tests, habits, notes, settings, active timed exam, question-use history, timed-test history, and registered parent-report details. The question-bank files will remain available. Consider exporting a JSON backup first.',
       confirmLabel: 'Reset Everything',
       danger: true,
       onConfirm: () => {
+        try {
+          localStorage.removeItem('jee_daily_parent_report_v2');
+          localStorage.removeItem('jee_parent_report_key_v1');
+          localStorage.removeItem('jee_parent_report_sync_v1');
+          window.dispatchEvent(new Event('parent-report-settings-reset'));
+        } catch (error) {
+          console.error('Could not clear local parent report settings during reset:', error);
+          showToast('Study data was reset, but local parent report settings could not be cleared.', 'error');
+        }
         resetAppData();
         setStudentName('JEE Aspirant');
         setTargetExamYear('2027');
@@ -167,6 +197,59 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl space-y-6">
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Install &amp; use on your devices</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Install the tracker as an app or use the optional browser extension. Your study records remain available in this browser without either.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Smartphone className="h-4 w-4 text-blue-600" />
+              Progressive Web App
+            </div>
+            <p className="text-xs leading-5 text-slate-600">
+              Install on supported desktop and mobile browsers. The app shell works offline after it has loaded once; private study records are never cached by the service worker.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {pwaInstalled ? (
+                <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700" role="status">Already installed</span>
+              ) : installPromptAvailable ? (
+                <button type="button" onClick={handleInstallPwa} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                  <Download className="h-4 w-4" /> Install app
+                </button>
+              ) : (
+                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">Use browser menu to install</span>
+              )}
+            </div>
+            {!pwaInstalled && !installPromptAvailable && (
+              <p className="text-xs leading-5 text-slate-500">
+                Chrome, Brave, or Edge: open the browser menu and choose <strong>Install app</strong> or <strong>Install JEE Study Tracker</strong>. On iPhone/iPad Safari, choose <strong>Share → Add to Home Screen</strong>. Installation is available over HTTPS.
+              </p>
+            )}
+          </div>
+          <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Puzzle className="h-4 w-4 text-blue-600" />
+              Browser extension
+            </div>
+            <p className="text-xs leading-5 text-slate-600">
+              The optional Manifest V3 extension opens the dashboard or a selected study page and includes a keyboard shortcut. It does not read browsing activity or request access to your study data.
+            </p>
+            <ol className="list-decimal space-y-1 pl-5 text-xs leading-5 text-slate-600">
+              <li>Download or clone the project and open <code>chrome://extensions</code> (or <code>brave://extensions</code> / <code>edge://extensions</code>).</li>
+              <li>Enable <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the <code>extension</code> folder.</li>
+              <li>For public distribution, install from the Chrome Web Store after its listing is approved.</li>
+            </ol>
+            <a href="https://jeestudytracker.vercel.app/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800">
+              Open deployed tracker <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div><h2 className="text-base font-semibold text-slate-900">Theme Settings</h2><p className="text-xs text-slate-500 mt-0.5">Choose a color theme. It applies immediately and is saved in your browser.</p></div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -376,6 +459,8 @@ export const SettingsPage: React.FC = () => {
           </div>
         </form>
       </section>
+
+      <DailyParentReportSection />
 
       {/* Local Data Backup, Restore & Reset */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">

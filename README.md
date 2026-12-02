@@ -26,3 +26,25 @@ CSV and JSON exports for JEE Main, JEE Advanced, and the combined question bank 
 ## Timed mock exams
 
 The Mock Tests page links to a timed 75-question exam experience at `/mock-exam`. It samples without replacement from the combined bank, saves active answers and used question IDs in browser storage, and records submitted scores in the existing Mock Tests tracker. Scoring rules are configured per exam and question type in `src/utils/mockExam.ts`; the supplied bank currently contains single-correct MCQs only. JEE Main uses +4/-1; JEE Advanced uses a clearly labelled +3/-1 practice profile because Advanced marking varies by paper.
+
+## Installable app and browser extension
+
+The production site is a Progressive Web App with a web manifest, branded PNG icons, and a service worker. It caches the application shell and static assets only; it does not cache `/api` requests or student records. Install from the browser menu on supported browsers, or use the install prompt in Settings when the browser provides one. The service worker does not clear or migrate LocalStorage during updates.
+
+The optional Chromium Manifest V3 extension is maintained separately in [extension](extension/README.md). It opens the deployed dashboard or a page selected in its popup and requests only the `storage` permission. Firefox has a separate manifest for packaging.
+
+## Daily Parent Report
+
+The Daily Parent Report is client-side only. Parent number, consent, schedule, selected weekdays, report sections, pending report dates, and last sharing attempt are stored in this browser's LocalStorage. No backend, cloud database, cron service, paid API, or WhatsApp Business API is used.
+
+The 1080 × 1350 PNG is generated from saved stopwatch durations, date-matched tasks, recorded Pomodoro history, and the configured daily target. Preview and download are available at any time. WhatsApp sharing uses the browser's native file-share sheet when supported; otherwise the PNG downloads and a WhatsApp link opens with the parent's number and report message pre-filled. The student confirms the final send in the browser or WhatsApp.
+
+Scheduled sharing is checked while the website is open, using the Asia/Kolkata timezone. When the scheduled time passes, the report is queued locally and can be shared from the pending-report prompt. If the device is offline, the pending report remains saved and becomes ready when the connection returns. Reopening the site also checks for missed reports. Because browsers require a user gesture to open a share sheet, the website cannot send a report unattended; keep it open and confirm each share. Pending scheduled reports are deduplicated by report date.
+
+### Tests
+
+Run the frontend type-check/build with `npm run lint` and `npm run build`. The report scheduling/data utility tests can be run with:
+
+```sh
+npm run test:parent-report
+```
