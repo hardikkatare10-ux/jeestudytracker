@@ -26,6 +26,21 @@ function getSnapshot(data) {
   };
 }
 
+function acknowledgeTimerClears(response) {
+  const pending = response?.state?.pendingTimerClearIds;
+  if (!Array.isArray(pending) || !pending.length) return;
+  const latest = readWebsiteData();
+  const timer = latest?.timer;
+  const acknowledged = pending.filter((id) =>
+    typeof id === 'string' &&
+    (timer?.status === 'idle' || timer?.sessionId !== id),
+  );
+  if (acknowledged.length) {
+    chrome.runtime.sendMessage({ type: 'ACK_TIMER_CLEARS', ids: acknowledged })
+      .catch((error) => console.error('Could not acknowledge discarded study timers:', error));
+  }
+}
+
 function applyCanonicalState(response, requestId, requestedRevision) {
   if ((!response?.enabled && !response?.timerSync) || !response.state || !Array.isArray(response.state.sessions)) return false;
   const latest = readWebsiteData();
@@ -35,10 +50,15 @@ function applyCanonicalState(response, requestId, requestedRevision) {
     (Number(latest.syncRevision) || 0) !== requestedRevision
   ) return false;
 
+  const pendingTimerClearIds = Array.isArray(response.state.pendingTimerClearIds)
+    ? response.state.pendingTimerClearIds.filter((id) => typeof id === 'string')
+    : [];
+  const clearsCurrentTimer = latest.timer?.status !== 'idle' &&
+    pendingTimerClearIds.includes(latest.timer?.sessionId);
   const next = {
     ...latest,
     sessions: response.enabled ? response.state.sessions : latest.sessions,
-    timer: response.state.timer || latest.timer,
+    timer: clearsCurrentTimer ? { status: 'idle' } : response.state.timer || latest.timer,
     settings: { ...latest.settings },
   };
   if (response.enabled &&
@@ -73,7 +93,10 @@ function sendWebsiteSnapshot() {
     const requestId = ++latestSyncRequestId;
     const requestedRevision = Number(data.syncRevision) || 0;
     chrome.runtime.sendMessage(getSnapshot(data))
-      .then((response) => applyCanonicalState(response, requestId, requestedRevision))
+      .then((response) => {
+        applyCanonicalState(response, requestId, requestedRevision);
+        acknowledgeTimerClears(response);
+      })
       .catch((error) => console.error('JEE Study Tracker sync failed:', error));
   } catch (error) {
     console.error('Could not read website study records for extension sync:', error);
@@ -93,6 +116,7 @@ function connectAndSync() {
       if (response?.ok && response.enabled) {
         applyCanonicalState(response, requestId, requestedRevision);
       }
+      acknowledgeTimerClears(response);
     }).catch((error) => console.error('JEE Study Tracker extension sync failed:', error));
   } catch (error) {
     console.error('JEE Study Tracker extension sync failed:', error);
@@ -125,14 +149,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'SYNC_EXTENSION_SESSIONS') {
       const currentTimer = data.timer || { status: 'idle' };
       const incomingTimer = message.timer;
+      const clearTimerSessionIds = [
+        ...(Array.isArray(message.clearTimerSessionIds) ? message.clearTimerSessionIds : []),
+        ...(typeof message.clearTimerSessionId === 'string' ? [message.clearTimerSessionId] : []),
+      ].filter((id) => typeof id === 'string');
+      const explicitlyClearsMatchingTimer = incomingTimer?.status === 'idle' &&
+        clearTimerSessionIds.includes(currentTimer.sessionId);
       data.sessions = addPendingSessions(data, message.pendingSessions);
-      const canApplyIncomingTimer = incomingTimer &&
+      const canApplyIncomingTimer = explicitlyClearsMatchingTimer || (incomingTimer &&
         ['idle', 'running', 'paused'].includes(incomingTimer.status) &&
         (
           currentTimer.status === 'idle' ||
           currentTimer.sessionId === incomingTimer.sessionId ||
           (currentTimer.owner === 'extension' && incomingTimer.status === 'idle')
-        );
+        ));
       if (canApplyIncomingTimer) {
         data.timer = incomingTimer;
       } else if (currentTimer.status !== 'idle') {
@@ -159,6 +189,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       timer: getSnapshot(data).timer,
       dailyTargetHours: data.settings?.dailyStudyTargetHours,
       studentName: data.settings?.studentName || '',
+      clearedTimerSessionIds: message.type === 'SYNC_EXTENSION_SESSIONS'
+        ? [
+            ...(Array.isArray(message.clearTimerSessionIds) ? message.clearTimerSessionIds : []),
+            ...(typeof message.clearTimerSessionId === 'string' ? [message.clearTimerSessionId] : []),
+          ].filter((id) =>
+            typeof id === 'string' &&
+            (data.timer?.status === 'idle' || data.timer?.sessionId !== id),
+          )
+        : [],
     });
   } catch (error) {
     sendResponse({ ok: false, error: `Website sync failed: ${error.message}` });

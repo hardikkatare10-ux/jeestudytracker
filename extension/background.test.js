@@ -327,6 +327,57 @@ test('website timer updates from its own controls retain the extension timer loc
   assert.equal(resumed.state.timer.status, 'running');
 });
 
+test('a paused extension timer resumes with the same session and continues accumulated time', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Physics' });
+  worker.clock.now += 31_000;
+  await worker.alarm('jee-study-timer-checkpoint');
+  const beforePause = (await worker.send('GET_STATE')).state.timer;
+  await worker.send('PAUSE_STUDY');
+
+  worker.clock.now += 60 * 60 * 1000;
+  const resumed = await worker.send('RESUME_STUDY');
+  assert.equal(resumed.state.timer.status, 'running');
+  assert.equal(resumed.state.timer.sessionId, beforePause.sessionId);
+  assert.equal(resumed.state.timer.accumulatedSeconds, 31);
+  assert.equal(resumed.state.timer.startedAtMs, worker.clock.now);
+
+  worker.clock.now += 5_000;
+  const pausedAgain = await worker.send('PAUSE_STUDY');
+  assert.equal(pausedAgain.state.timer.accumulatedSeconds, 36);
+});
+
+test('discarding a paused timer clears it without creating a saved session', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Chemistry' });
+  worker.clock.now += 75_000;
+  await worker.send('PAUSE_STUDY');
+
+  const discarded = await worker.send('DISCARD_STUDY');
+  assert.equal(discarded.state.timer.status, 'idle');
+  assert.equal(discarded.state.timer.sessionId, null);
+  assert.equal(discarded.state.sessions.length, 0);
+  assert.equal(discarded.state.pendingSessions.length, 0);
+});
+
+test('a discarded timer remains marked for website cleanup until the matching website state is idle', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Physics' });
+  const sessionId = (await worker.send('GET_STATE')).state.timer.sessionId;
+  await worker.send('DISCARD_STUDY');
+
+  const connected = await worker.send('WEBSITE_CONNECTED', {
+    syncRevision: 4,
+    sessions: [],
+    timer: { status: 'paused', owner: 'extension', sessionId, accumulatedSeconds: 120 },
+  });
+  assert.equal(connected.state.timer.status, 'idle');
+  assert.deepEqual(connected.state.pendingTimerClearIds, [sessionId]);
+
+  const acknowledged = await worker.send('ACK_TIMER_CLEARS', { ids: [sessionId] });
+  assert.deepEqual(acknowledged.state.pendingTimerClearIds, []);
+});
+
 test('an explicit idle timer update clears an extension-owned timer during a full website reset', async () => {
   const worker = createWorker();
   await worker.send('START_STUDY', { subject: 'Mathematics' });

@@ -242,3 +242,62 @@ test('manual extension sync does not clear a website-owned active timer from sta
   }, {}, () => undefined);
   assert.deepEqual(bridge.data.timer, activeSiteTimer);
 });
+
+test('an explicit discard clears only the matching active website timer', () => {
+  const bridge = createBridge();
+  const activeSiteTimer = {
+    status: 'paused',
+    owner: 'website',
+    sessionId: 'ses-to-discard',
+    subject: 'Physics',
+    accumulatedSeconds: 300,
+  };
+  bridge.data.timer = activeSiteTimer;
+
+  bridge.listener({
+    type: 'SYNC_EXTENSION_SESSIONS',
+    pendingSessions: [],
+    timer: { status: 'idle' },
+    clearTimerSessionId: 'wrong-session',
+  }, {}, () => undefined);
+  assert.deepEqual(bridge.data.timer, activeSiteTimer);
+
+  bridge.listener({
+    type: 'SYNC_EXTENSION_SESSIONS',
+    pendingSessions: [],
+    timer: { status: 'idle' },
+    clearTimerSessionId: 'ses-to-discard',
+  }, {}, () => undefined);
+  assert.equal(bridge.data.timer.status, 'idle');
+});
+
+test('a canonical pending timer discard clears the website copy and acknowledges its session ID', async () => {
+  const bridge = createBridge();
+  bridge.data.timer = {
+    status: 'paused',
+    owner: 'extension',
+    sessionId: 'ses-pending-discard',
+    subject: 'Physics',
+    accumulatedSeconds: 180,
+  };
+  bridge.setRuntimeResponse({
+    ok: true,
+    enabled: true,
+    timerSync: true,
+    state: {
+      websiteRevision: 7,
+      sessions: bridge.data.sessions,
+      settings: { dailyTargetHours: 5.5 },
+      timer: { status: 'idle' },
+      pendingTimerClearIds: ['ses-pending-discard'],
+    },
+  });
+
+  bridge.dispatch('jee-study-data-updated');
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(bridge.data.timer.status, 'idle');
+  assert.equal(bridge.sentMessages.some((message) =>
+    message.type === 'ACK_TIMER_CLEARS' && message.ids.includes('ses-pending-discard')),
+  true);
+});

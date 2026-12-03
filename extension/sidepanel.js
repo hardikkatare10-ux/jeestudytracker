@@ -17,6 +17,7 @@ async function loadState() {
 }
 
 async function command(type, extra = {}) {
+  const timerSessionId = state?.timer?.sessionId;
   statusMessage = '';
   setText('timer-status', '');
   setText('sync-status', '');
@@ -26,10 +27,10 @@ async function command(type, extra = {}) {
   render();
   if (
     state.settings.syncWebsite &&
-    ['START_STUDY', 'PAUSE_STUDY', 'RESUME_STUDY', 'STOP_STUDY'].includes(type)
+    ['START_STUDY', 'PAUSE_STUDY', 'RESUME_STUDY', 'STOP_STUDY', 'DISCARD_STUDY'].includes(type)
   ) {
     try {
-      await syncWebsite(false);
+      await syncWebsite(false, ['STOP_STUDY', 'DISCARD_STUDY'].includes(type) ? timerSessionId : null);
     } catch (error) {
       reportError(error);
     }
@@ -204,6 +205,7 @@ function renderControls() {
   $('timer-pause').hidden = timer.status !== 'running';
   $('timer-resume').hidden = timer.status !== 'paused';
   $('timer-stop').hidden = timer.status === 'idle';
+  $('timer-discard').hidden = timer.status === 'idle';
   $('timer-live').textContent = timer.status === 'running' ? 'FOCUSING' : timer.status.toUpperCase();
   $('timer-state-label').textContent =
     timer.status === 'running' ? `${timer.subject} · focus in progress` :
@@ -298,7 +300,7 @@ function setView(view) {
   });
 }
 
-async function syncWebsite(required = true) {
+async function syncWebsite(required = true, clearTimerSessionId = null) {
   statusMessage = '';
   setText('sync-status', 'Looking for an open Study Tracker tab…');
   const tabs = await chrome.tabs.query({ url: `${TRACKER_ORIGIN}/*` });
@@ -321,9 +323,16 @@ async function syncWebsite(required = true) {
     type: 'SYNC_EXTENSION_SESSIONS',
     pendingSessions: state.pendingSessions,
     timer: state.timer,
+    clearTimerSessionIds: [
+      ...(state.pendingTimerClearIds || []),
+      ...(clearTimerSessionId ? [clearTimerSessionId] : []),
+    ],
     dailyTargetHours: state.settings.dailyTargetHours,
   });
   if (!response?.ok) throw new Error(response?.error || 'The website could not synchronize records.');
+  if (response.clearedTimerSessionIds?.length) {
+    await updatePanelData('ACK_TIMER_CLEARS', { ids: response.clearedTimerSessionIds });
+  }
   await updatePanelData('MERGE_WEBSITE_SESSIONS', {
     sessions: response.sessions || [],
     syncRevision: response.syncRevision,
@@ -353,6 +362,14 @@ $('timer-stop').addEventListener('click', async () => {
     await command('STOP_STUDY', {
       productivityRating: Number($('productivity-rating').value),
     });
+  } catch (error) {
+    reportError(error);
+  }
+});
+$('timer-discard').addEventListener('click', async () => {
+  if (!window.confirm('Discard this study timer without saving a session?')) return;
+  try {
+    await command('DISCARD_STUDY');
   } catch (error) {
     reportError(error);
   }

@@ -35,6 +35,7 @@ const DEFAULT_STATE = {
   },
   sessions: [],
   pendingSessions: [],
+  pendingTimerClearIds: [],
   notes: [],
   settings: {
     dailyTargetHours: 6,
@@ -77,6 +78,9 @@ async function getState() {
       : (Array.isArray(saved.sessions)
         ? saved.sessions.filter((session) => session?.id?.startsWith('extension-'))
         : []),
+    pendingTimerClearIds: Array.isArray(saved.pendingTimerClearIds)
+      ? saved.pendingTimerClearIds.filter((id) => typeof id === 'string')
+      : [],
   };
   const timer = saved.timer || DEFAULT_STATE.timer;
   state.timer = {
@@ -192,6 +196,11 @@ function applyWebsiteSnapshotToState(state, message) {
   }
 
   const incomingTimer = siteTimer(message.timer);
+  if (state.pendingTimerClearIds.includes(incomingTimer.sessionId)) {
+    state.timer = { ...DEFAULT_STATE.timer };
+    state.lastSyncAt = new Date().toISOString();
+    return { stale: false, state };
+  }
   const sameRunningWebsiteTimer =
     state.timer.owner === 'website' &&
     state.timer.status === 'running' &&
@@ -297,6 +306,7 @@ async function runCommand(message) {
         break;
       case 'RESUME_STUDY':
         if (timer.status !== 'paused') return state;
+        if (!timer.sessionId) timer.sessionId = `extension-${crypto.randomUUID()}`;
         timer.status = 'running';
         timer.owner = timer.owner || 'extension';
         timer.recoveredAfterRestart = false;
@@ -320,6 +330,9 @@ async function runCommand(message) {
         break;
       case 'STOP_STUDY': {
         if (!['running', 'paused'].includes(timer.status)) return state;
+        if (timer.sessionId) {
+          state.pendingTimerClearIds = [...new Set([...state.pendingTimerClearIds, timer.sessionId])];
+        }
         let durationSeconds = timer.accumulatedSeconds;
         if (timer.status === 'running' && timer.startedAtMs) {
           durationSeconds += Math.max(0, Math.floor((now - timer.startedAtMs) / 1000));
@@ -364,6 +377,18 @@ async function runCommand(message) {
         };
         break;
       }
+      case 'DISCARD_STUDY':
+        if (!['running', 'paused'].includes(timer.status)) return state;
+        if (timer.sessionId) {
+          state.pendingTimerClearIds = [...new Set([...state.pendingTimerClearIds, timer.sessionId])];
+        }
+        await chrome.alarms.clear(STUDY_CHECKPOINT_ALARM);
+        state.timer = {
+          ...DEFAULT_STATE.timer,
+          subject: timer.subject,
+          studyType: timer.studyType || 'Practice',
+        };
+        break;
       case 'START_POMODORO':
         if (state.pomodoro.status === 'running') return state;
         state.pomodoro.status = 'running';
@@ -466,6 +491,13 @@ async function updatePanelData(message) {
           await chrome.alarms.create(STUDY_CHECKPOINT_ALARM, { periodInMinutes: 0.5 });
         }
         break;
+      case 'ACK_TIMER_CLEARS': {
+        const acknowledged = new Set(
+          Array.isArray(message.ids) ? message.ids.filter((id) => typeof id === 'string') : [],
+        );
+        state.pendingTimerClearIds = state.pendingTimerClearIds.filter((id) => !acknowledged.has(id));
+        break;
+      }
       case 'RESERVE_WEBSITE_TIMER': {
         if (state.timer.status !== 'idle') {
           throw new Error('A study timer is already active in the website or extension.');
@@ -621,7 +653,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     ).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
-  if (['UPDATE_SETTINGS', 'ADD_NOTE', 'DELETE_NOTE', 'MERGE_WEBSITE_SESSIONS', 'RESERVE_WEBSITE_TIMER', 'UPDATE_WEBSITE_TIMER', 'RELEASE_WEBSITE_TIMER'].includes(message.type)) {
+  if (['UPDATE_SETTINGS', 'ADD_NOTE', 'DELETE_NOTE', 'MERGE_WEBSITE_SESSIONS', 'ACK_TIMER_CLEARS', 'RESERVE_WEBSITE_TIMER', 'UPDATE_WEBSITE_TIMER', 'RELEASE_WEBSITE_TIMER'].includes(message.type)) {
     updatePanelData(message)
       .then((state) => sendResponse({ ok: true, state }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
@@ -691,6 +723,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       'PAUSE_STUDY',
       'RESUME_STUDY',
       'STOP_STUDY',
+      'DISCARD_STUDY',
       'SET_SUBJECT',
       'SET_STUDY_TYPE',
       'START_POMODORO',
