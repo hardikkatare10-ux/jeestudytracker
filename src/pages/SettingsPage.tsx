@@ -170,7 +170,7 @@ export const SettingsPage: React.FC = () => {
     requestConfirm({
       title: 'Reset Application Data',
       message:
-        'This will permanently erase your study records, chapter progress, tasks, backlog, mock tests, habits, notes, settings, active timed exam, question-use history, timed-test history, and registered parent-report details. The question-bank files will remain available. Consider exporting a JSON backup first.',
+        'This will permanently erase your study records, chapter progress, tasks, backlog, mock tests, habits, notes, settings, active study timer, active timed exam, question-use history, timed-test history, and registered parent-report details. It will also clear the active timer in the browser extension when available. The question-bank files will remain available. Consider exporting a JSON backup first.',
       confirmLabel: 'Reset Everything',
       danger: true,
       onConfirm: () => {

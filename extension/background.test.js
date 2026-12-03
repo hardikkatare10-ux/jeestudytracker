@@ -327,6 +327,20 @@ test('website timer updates from its own controls retain the extension timer loc
   assert.equal(resumed.state.timer.status, 'running');
 });
 
+test('an explicit idle timer update clears an extension-owned timer during a full website reset', async () => {
+  const worker = createWorker();
+  await worker.send('START_STUDY', { subject: 'Mathematics' });
+  assert.equal((await worker.send('GET_STATE')).state.timer.owner, 'extension');
+
+  const reset = await worker.send('UPDATE_WEBSITE_TIMER', {
+    timer: { status: 'idle' },
+  });
+
+  assert.equal(reset.state.timer.status, 'idle');
+  assert.equal(reset.state.timer.owner, null);
+  assert.equal(reset.state.timer.sessionId, null);
+});
+
 test('a website timer stops at its last checkpoint after browser restart instead of counting closed time', async () => {
   const worker = createWorker();
   const sessionId = 'ses-website-restart';

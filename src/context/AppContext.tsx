@@ -1541,9 +1541,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
-  const resetAppData = useCallback(() => {
+  const resetAppData = useCallback(async () => {
     const fresh = createInitialAppData();
     const storageErrors: string[] = [];
+
+    try {
+      const extensionTimerReset = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', { ...DEFAULT_TIMER_STATE });
+      if (extensionTimerReset && !extensionTimerReset.ok) storageErrors.push('browser extension timer');
+    } catch (error) {
+      storageErrors.push('browser extension timer');
+      console.error('Failed to reset the browser extension timer:', error);
+    }
 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
@@ -1563,7 +1571,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStorageRecoveryRequired(false);
     if (storageErrors.length > 0) {
       showToast(
-        `App data was reset, but browser storage could not fully clear ${storageErrors.join(' and ')}.`,
+      `App data was reset, but could not fully clear ${storageErrors.join(' and ')}.`,
         'error',
       );
       return;
