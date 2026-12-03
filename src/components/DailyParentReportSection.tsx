@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MessageCircle, Save, Send, ShieldCheck, Trash2 } from 'lucide-react';
+import { MessageCircle, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { buildDailyStudyReport } from '../utils/parentConnect';
 import { getPomodoroCompletedCount } from '../utils/pomodoroStorage';
@@ -10,11 +10,7 @@ import {
   getNextScheduledAt,
   PARENT_REPORT_TIMEZONE,
 } from '../utils/parentReportScheduler';
-import {
-  buildDailyReportSvg,
-  type DailyReportImageData,
-  type DailyReportSections,
-} from '../utils/dailyReportImage';
+import type { DailyReportImageData, DailyReportSections } from '../utils/dailyReportImage';
 
 export const PARENT_REPORT_SETTINGS_KEY = 'jee_daily_parent_report_v2';
 const LEGACY_REPORT_KEYS = ['jee_parent_report_key_v1', 'jee_parent_report_sync_v1'];
@@ -29,7 +25,7 @@ const WEEKDAYS = [
 ];
 const REPORT_SECTIONS: Array<{ key: keyof DailyReportSections; label: string }> = [
   { key: 'studyTime', label: 'Total focused study time' },
-  { key: 'subjectBreakdown', label: 'Subject-wise time and chart' },
+  { key: 'subjectBreakdown', label: 'Subject-wise study time' },
   { key: 'tasks', label: 'Completed and pending task counts' },
   { key: 'pomodoro', label: 'Pomodoro sessions (when recorded)' },
   { key: 'dailyTarget', label: 'Daily target progress (when configured)' },
@@ -126,70 +122,6 @@ function loadSettings(): LocalReportSettings {
   }
 }
 
-function createPngBlob(report: DailyReportImageData, sections: DailyReportSections): Promise<Blob> {
-  const svgBlob = new Blob([buildDailyReportSvg(report, sections)], { type: 'image/svg+xml' });
-  const svgUrl = URL.createObjectURL(svgBlob);
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    let settled = false;
-    let timeoutId = 0;
-    const cleanup = () => {
-      window.clearTimeout(timeoutId);
-      URL.revokeObjectURL(svgUrl);
-      image.onload = null;
-      image.onerror = null;
-    };
-    const fail = (message: string) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error(message));
-    };
-    timeoutId = window.setTimeout(
-      () => fail('PNG preparation took too long. Retry the image generation.'),
-      15_000,
-    );
-
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1080;
-      canvas.height = 1350;
-      const context = canvas.getContext('2d');
-      if (!context) {
-        fail('Your browser could not create the PNG preview.');
-        return;
-      }
-      if (typeof canvas.toBlob !== 'function') {
-        fail('Your browser does not support PNG export.');
-        return;
-      }
-      try {
-        context.fillStyle = '#f5f8ff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          if (!blob) {
-            fail('Your browser could not export the PNG image.');
-            return;
-          }
-          if (settled) return;
-          settled = true;
-          cleanup();
-          resolve(blob);
-        }, 'image/png');
-      } catch (cause) {
-        fail(cause instanceof Error ? cause.message : 'Your browser could not export the PNG image.');
-      }
-    };
-    image.onerror = () => fail('The daily report image could not be rendered.');
-    try {
-      image.src = svgUrl;
-    } catch (cause) {
-      fail(cause instanceof Error ? cause.message : 'The daily report image could not be rendered.');
-    }
-  });
-}
-
 function formatReportDate(date: string): string {
   return new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', {
     day: '2-digit',
@@ -210,7 +142,7 @@ function formatAttempt(value: string | null, status: ShareStatus | null, date: s
         : status === 'whatsapp-opened'
           ? 'WhatsApp opened; send is awaiting your confirmation'
           : status === 'downloaded'
-            ? 'PNG downloaded; open WhatsApp to finish sharing'
+            ? 'Text report ready in WhatsApp'
             : 'Share cancelled';
   return `${label}${date ? ` for ${formatReportDate(date)}` : ''} · ${new Date(value).toLocaleString()}`;
 }
@@ -249,25 +181,10 @@ function formatDuration(seconds: number): string {
   return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
 }
 
-function downloadPng(blob: Blob, date: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `daily-parent-report-${date}.png`;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export const DailyParentReportSection: React.FC = () => {
   const { data, showToast } = useApp();
   const [settings, setSettings] = useState<LocalReportSettings>(loadSettings);
   const [reportDate, setReportDate] = useState(getKolkataDate);
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
-  const [previewError, setPreviewError] = useState('');
-  const [pendingBlob, setPendingBlob] = useState<Blob | null>(null);
-  const [pendingImageError, setPendingImageError] = useState('');
-  const [pendingImageRetry, setPendingImageRetry] = useState(0);
   const [whatsAppFallbackUrl, setWhatsAppFallbackUrl] = useState('');
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [clock, setClock] = useState(() => new Date());
@@ -309,55 +226,6 @@ export const DailyParentReportSection: React.FC = () => {
     }
   }, [settings]);
 
-  useEffect(() => {
-    let active = true;
-    let nextUrl = '';
-    setPreviewError('');
-    setPreviewUrl('');
-    setPreviewBlob(null);
-    createPngBlob(reportData, settings.sections).then((blob) => {
-      if (!active) return;
-      nextUrl = URL.createObjectURL(blob);
-      setPreviewBlob(blob);
-      setPreviewUrl(nextUrl);
-    }).catch((cause: unknown) => {
-      if (active) setPreviewError(cause instanceof Error ? cause.message : 'Could not generate the report image.');
-    });
-    return () => {
-      active = false;
-      if (nextUrl) URL.revokeObjectURL(nextUrl);
-    };
-  }, [reportData, settings.sections]);
-
-  useEffect(() => {
-    const pendingDate = settings.pendingDates[0];
-    if (!pendingDate) {
-      setPendingBlob(null);
-      setPendingImageError('');
-      return;
-    }
-    let active = true;
-    setPendingBlob(null);
-    setPendingImageError('');
-    const pendingReport = buildDailyStudyReport(data, pendingDate);
-    const pendingReportData: DailyReportImageData = {
-      studentName: data.settings.studentName,
-      date: pendingDate,
-      totalSeconds: pendingReport.totalSeconds,
-      subjectSeconds: pendingReport.subjectSeconds,
-      completedTasks: pendingReport.completedTasks,
-      pendingTasks: pendingReport.totalTasks - pendingReport.completedTasks,
-      pomodoroCount: getPomodoroCompletedCount(pendingDate),
-      targetHours: pendingReport.goalHours,
-      goalPercent: pendingReport.goalAchievementPercent,
-    };
-    createPngBlob(pendingReportData, settings.sections)
-      .then((blob) => { if (active) setPendingBlob(blob); })
-      .catch((cause: unknown) => {
-        if (active) setPendingImageError(cause instanceof Error ? cause.message : 'The pending report image could not be generated.');
-      });
-    return () => { active = false; };
-  }, [data, settings.pendingDates, settings.sections, data.settings.studentName, pendingImageRetry]);
 
   useEffect(() => {
     const refresh = () => setClock(new Date());
@@ -468,97 +336,39 @@ export const DailyParentReportSection: React.FC = () => {
     }));
   };
 
-  const shareReport = async (blob: Blob, date: string, report: DailyReportImageData): Promise<void> => {
+  const openWhatsAppReport = (date: string, report: DailyReportImageData) => {
+    if (!isOnline || !settings.parentConsent) return;
     setError('');
-    setWhatsAppFallbackUrl('');
-    markAttempt(date, 'sharing', false);
-    const file = new File([blob], `daily-parent-report-${date}.png`, { type: 'image/png' });
-    const shareData = { title: 'Daily JEE study report', text: buildShareText(report, settings.sections), files: [file] };
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share(shareData);
-        markAttempt(date, 'shared', true);
-        showToast('Share sheet closed. Check the target app to confirm your report was sent.');
-      } catch (cause) {
-        if (cause instanceof Error && cause.name === 'AbortError') {
-          markAttempt(date, 'cancelled', false);
-          return;
-        }
-        setError(cause instanceof Error ? cause.message : 'The report could not be shared.');
-      }
-      return;
-    }
-
-    const fallbackUrl = waUrl(report);
-    setWhatsAppFallbackUrl(fallbackUrl);
-    downloadPng(blob, date);
-    const whatsAppWindow = window.open(fallbackUrl, '_blank');
-    if (whatsAppWindow) {
-      whatsAppWindow.opener = null;
-      markAttempt(date, 'whatsapp-opened', false);
-      showToast('PNG downloaded and WhatsApp opened. Review the message and confirm sending there.');
-    } else {
-      markAttempt(date, 'downloaded', false);
-      showToast('PNG downloaded. Use the WhatsApp link below to continue sharing.', 'info');
-    }
-  };
-
-  const handlePreviewDownload = () => {
-    if (!previewBlob) return;
-    downloadPng(previewBlob, reportDate);
-    showToast('Daily report PNG downloaded.');
-  };
-
-  const handleShareNow = () => {
-    if (!previewBlob || !settings.parentConsent) return;
-    void shareReport(previewBlob, reportDate, reportData);
-  };
-
-  const handleSharePending = () => {
-    const date = settings.pendingDates[0];
-    if (!date || !pendingBlob) return;
-    const pendingReport = buildDailyStudyReport(data, date);
-    const pendingData: DailyReportImageData = {
-      studentName: data.settings.studentName,
-      date,
-      totalSeconds: pendingReport.totalSeconds,
-      subjectSeconds: pendingReport.subjectSeconds,
-      completedTasks: pendingReport.completedTasks,
-      pendingTasks: pendingReport.totalTasks - pendingReport.completedTasks,
-      pomodoroCount: getPomodoroCompletedCount(date),
-      targetHours: pendingReport.goalHours,
-      goalPercent: pendingReport.goalAchievementPercent,
-    };
-    void shareReport(pendingBlob, date, pendingData);
-  };
-
-  const handleWhatsAppPending = () => {
-    const date = settings.pendingDates[0];
-    if (!date || !pendingBlob || !isOnline) return;
-    const pendingReport = buildDailyStudyReport(data, date);
-    const pendingData: DailyReportImageData = {
-      studentName: data.settings.studentName,
-      date,
-      totalSeconds: pendingReport.totalSeconds,
-      subjectSeconds: pendingReport.subjectSeconds,
-      completedTasks: pendingReport.completedTasks,
-      pendingTasks: pendingReport.totalTasks - pendingReport.completedTasks,
-      pomodoroCount: getPomodoroCompletedCount(date),
-      targetHours: pendingReport.goalHours,
-      goalPercent: pendingReport.goalAchievementPercent,
-    };
-    const url = waUrl(pendingData);
+    const url = waUrl(report);
     setWhatsAppFallbackUrl(url);
-    downloadPng(pendingBlob, date);
     const whatsAppWindow = window.open(url, '_blank');
     if (whatsAppWindow) {
       whatsAppWindow.opener = null;
       markAttempt(date, 'whatsapp-opened', false);
-      showToast('PNG downloaded and WhatsApp opened. Attach the PNG, then confirm sending.');
+      showToast('WhatsApp opened with the text report. Review it and press Send there.');
     } else {
       markAttempt(date, 'downloaded', false);
-      showToast('PNG downloaded. Use the WhatsApp link below to continue sharing.', 'info');
+      showToast('Allow pop-ups or use the WhatsApp link below to send the text report.', 'info');
     }
+  };
+
+  const handleShareNow = () => {
+    if (!settings.parentConsent) return;
+    openWhatsAppReport(reportDate, reportData);
+  };
+
+  const handleSharePending = () => {
+    const date = settings.pendingDates[0];
+    if (!date) return;
+    const pendingReport = buildDailyStudyReport(data, date);
+    const pendingData: DailyReportImageData = {
+      studentName: data.settings.studentName, date, totalSeconds: pendingReport.totalSeconds,
+      subjectSeconds: pendingReport.subjectSeconds, completedTasks: pendingReport.completedTasks,
+      pendingTasks: pendingReport.totalTasks - pendingReport.completedTasks,
+      pomodoroCount: getPomodoroCompletedCount(date), targetHours: pendingReport.goalHours,
+      goalPercent: pendingReport.goalAchievementPercent,
+    };
+    openWhatsAppReport(date, pendingData);
   };
 
   const handleSave = () => {
@@ -583,7 +393,7 @@ export const DailyParentReportSection: React.FC = () => {
         <div>
           <h2 className="text-base font-semibold text-slate-900">Daily Parent Report</h2>
           <p className="mt-0.5 text-xs leading-5 text-slate-500">
-            Preview a private PNG made from saved stopwatch sessions, tasks and recorded Pomodoro history.
+            Send a text summary of saved study sessions, tasks and recorded Pomodoro history.
           </p>
         </div>
         <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-medium ${settings.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
@@ -684,28 +494,15 @@ export const DailyParentReportSection: React.FC = () => {
                 {settings.pendingDates.length} report{settings.pendingDates.length === 1 ? '' : 's'} pending
               </p>
               <p className="text-xs leading-5 text-amber-800">
-                {pendingImageError
-                  ? `PNG preparation failed: ${pendingImageError}`
-                  : isOnline
-                  ? pendingBlob
-                    ? `Ready to share the report for ${formatReportDate(settings.pendingDates[0])}. Choose Share to open the browser share sheet or WhatsApp.`
-                    : `Preparing the report image for ${formatReportDate(settings.pendingDates[0])}…`
+                {isOnline
+                  ? `Ready to send the text report for ${formatReportDate(settings.pendingDates[0])}.`
                   : 'This report is saved on this device and will be ready to share when the internet connection returns.'}
               </p>
-              {pendingImageError ? (
-                <button type="button" onClick={() => setPendingImageRetry((attempt) => attempt + 1)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                  Retry PNG preparation
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={handleSharePending} disabled={!isOnline || !settings.parentConsent} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                  <MessageCircle className="h-4 w-4" /> Send text in WhatsApp
                 </button>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={handleSharePending} disabled={!isOnline || !pendingBlob} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    <Send className="h-4 w-4" /> {pendingBlob ? 'Share pending report' : 'Preparing PNG…'}
-                  </button>
-                  <button type="button" onClick={handleWhatsAppPending} disabled={!isOnline || !pendingBlob} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50">
-                    <MessageCircle className="h-4 w-4" /> Download PNG &amp; open WhatsApp
-                  </button>
-                </div>
-              )}
+              </div>
               {settings.lastAttemptDate === settings.pendingDates[0] && settings.lastAttemptStatus === 'whatsapp-opened' && (
                 <button type="button" onClick={() => markAttempt(settings.pendingDates[0], 'sent', true)} className="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50">
                   I sent this report
@@ -729,30 +526,17 @@ export const DailyParentReportSection: React.FC = () => {
         <div className="space-y-4">
           <div className="space-y-3 rounded-xl border border-slate-200 p-4">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-slate-900">PNG report preview</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Text report preview</h3>
               <input type="date" value={reportDate} max={getKolkataDate()} onChange={(event) => event.target.value && setReportDate(event.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" aria-label="Report preview date" />
             </div>
-            {previewUrl ? (
-              <img src={previewUrl} alt={`Daily study report for ${reportDate}`} width={1080} height={1350} className="mx-auto max-h-[560px] w-auto max-w-full rounded-lg border border-slate-200 shadow-sm" />
-            ) : (
-              <div className="grid min-h-64 place-items-center rounded-lg bg-slate-50 text-center text-xs text-slate-500">
-                {previewError || 'Generating image preview…'}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={handlePreviewDownload} disabled={!previewBlob} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                <Download className="h-4 w-4" /> Download PNG
-              </button>
-              <button type="button" onClick={handleShareNow} disabled={!previewBlob || !validPhone || !settings.parentConsent} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                <MessageCircle className="h-4 w-4" /> Share Now
-              </button>
-            </div>
-            <p className="text-xs leading-5 text-slate-500">
-              Your browser will ask you to confirm sharing. If image sharing is unsupported, the PNG downloads and WhatsApp opens with the parent number and report text ready.
-            </p>
+            <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">{buildShareText(reportData, settings.sections)}</pre>
+            <button type="button" onClick={handleShareNow} disabled={!validPhone || !settings.parentConsent || !isOnline} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+              <MessageCircle className="h-4 w-4" /> Send text in WhatsApp
+            </button>
+            <p className="text-xs leading-5 text-slate-500">WhatsApp opens with this text ready. Review the message and press Send there.</p>
             {whatsAppFallbackUrl && (
               <a href={whatsAppFallbackUrl} target="_blank" rel="noreferrer" onClick={() => {
-                if (settings.lastAttemptDate) markAttempt(settings.lastAttemptDate, 'whatsapp-opened', true);
+                if (settings.lastAttemptDate) markAttempt(settings.lastAttemptDate, 'whatsapp-opened', false);
               }} className="inline-flex items-center gap-2 text-xs font-medium text-blue-700 underline">
                 <MessageCircle className="h-3.5 w-3.5" /> Continue to WhatsApp
               </a>
