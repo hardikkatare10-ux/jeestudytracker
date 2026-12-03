@@ -1,4 +1,5 @@
 const WEBSITE_STORAGE_KEY = 'jee_command_center_v1';
+let latestSyncRequestId = 0;
 
 document.documentElement.dataset.jeeStudyExtensionBridge = 'ready';
 
@@ -25,10 +26,14 @@ function getSnapshot(data) {
   };
 }
 
-function applyCanonicalState(response) {
+function applyCanonicalState(response, requestId, requestedRevision) {
   if ((!response?.enabled && !response?.timerSync) || !response.state || !Array.isArray(response.state.sessions)) return false;
   const latest = readWebsiteData();
-  if (!latest) return false;
+  if (
+    !latest ||
+    requestId !== latestSyncRequestId ||
+    (Number(latest.syncRevision) || 0) !== requestedRevision
+  ) return false;
 
   const next = {
     ...latest,
@@ -65,8 +70,10 @@ function sendWebsiteSnapshot() {
   try {
     const data = readWebsiteData();
     if (!data) return;
+    const requestId = ++latestSyncRequestId;
+    const requestedRevision = Number(data.syncRevision) || 0;
     chrome.runtime.sendMessage(getSnapshot(data))
-      .then((response) => applyCanonicalState(response))
+      .then((response) => applyCanonicalState(response, requestId, requestedRevision))
       .catch((error) => console.error('JEE Study Tracker sync failed:', error));
   } catch (error) {
     console.error('Could not read website study records for extension sync:', error);
@@ -77,11 +84,15 @@ function connectAndSync() {
   try {
     const data = readWebsiteData();
     if (!data) return;
+    const requestId = ++latestSyncRequestId;
+    const requestedRevision = Number(data.syncRevision) || 0;
     chrome.runtime.sendMessage({
       ...getSnapshot(data),
       type: 'WEBSITE_CONNECTED',
     }).then((response) => {
-      if (response?.ok && response.enabled) applyCanonicalState(response);
+      if (response?.ok && response.enabled) {
+        applyCanonicalState(response, requestId, requestedRevision);
+      }
     }).catch((error) => console.error('JEE Study Tracker extension sync failed:', error));
   } catch (error) {
     console.error('JEE Study Tracker extension sync failed:', error);

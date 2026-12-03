@@ -154,6 +154,76 @@ test('bridge applies authoritative edits and deletions without replacing unrelat
   assert.equal(bridge.data.syncRevision > 7, true);
 });
 
+test('late extension sync responses do not overwrite newer website sessions or timer state', async () => {
+  const bridge = createBridge();
+  const activeTimer = {
+    status: 'running',
+    owner: 'website',
+    sessionId: 'ses-newer',
+    subject: 'Physics',
+    startedAtMs: 200,
+    accumulatedSeconds: 0,
+  };
+  const newerSession = { ...bridge.data.sessions[0], id: 'newer-session', topic: 'Newer session' };
+  bridge.setRuntimeResponse({
+    ok: true,
+    enabled: true,
+    timerSync: true,
+    state: {
+      websiteRevision: 7,
+      sessions: bridge.data.sessions,
+      settings: { dailyTargetHours: 5.5 },
+      timer: { status: 'idle' },
+    },
+  });
+
+  bridge.dispatch('jee-study-data-updated');
+  bridge.data.timer = activeTimer;
+  bridge.data.sessions = [...bridge.data.sessions, newerSession];
+  bridge.data.syncRevision = 8;
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(bridge.data.timer, activeTimer);
+  assert.deepEqual(bridge.data.sessions.map((session) => session.id), ['site-session', 'newer-session']);
+});
+
+test('a later sync request invalidates an earlier response at the same website revision', async () => {
+  const bridge = createBridge();
+  let resolveStaleResponse;
+  bridge.setRuntimeResponse(new Promise((resolve) => {
+    resolveStaleResponse = resolve;
+  }));
+  bridge.dispatch('jee-study-data-updated');
+
+  bridge.setRuntimeResponse({
+    ok: true,
+    enabled: true,
+    state: {
+      websiteRevision: 7,
+      sessions: bridge.data.sessions,
+      settings: { dailyTargetHours: 5.5 },
+      timer: { status: 'idle' },
+    },
+  });
+  bridge.dispatch('jee-study-data-updated');
+  await new Promise((resolve) => setImmediate(resolve));
+
+  resolveStaleResponse({
+    ok: true,
+    enabled: true,
+    state: {
+      websiteRevision: 7,
+      sessions: [],
+      settings: { dailyTargetHours: 5.5 },
+      timer: { status: 'running', sessionId: 'stale-timer' },
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(bridge.data.sessions.map((session) => session.id), ['site-session']);
+  assert.deepEqual(bridge.data.timer, { status: 'idle' });
+});
+
 test('manual extension sync does not clear a website-owned active timer from stale extension state', () => {
   const bridge = createBridge();
   const activeSiteTimer = {
