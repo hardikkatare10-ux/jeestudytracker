@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import {
   loadPomodoroState,
   POMODORO_STORAGE_KEY,
+  DEFAULT_POMODORO_STATE,
   PomodoroStoredState,
 } from '../utils/pomodoroStorage';
 
@@ -15,12 +16,22 @@ let notificationAudio: AudioContext | null = null;
 
 export const PomodoroTimer: React.FC = () => {
   const { data, startTimer, pauseTimer, resumeTimer } = useApp();
-  const [state, setState] = useState<PomodoroState>(loadPomodoroState);
+  const [initialLoad] = useState(loadPomodoroState);
+  const [state, setState] = useState<PomodoroState>(initialLoad.state);
+  const [storageRecoveryRequired, setStorageRecoveryRequired] = useState(initialLoad.recoveryRequired);
+  const [storageError, setStorageError] = useState(false);
   const [now, setNow] = useState(Date.now());
   const handledEndRef = useRef<number | null>(null);
   useEffect(() => {
-    localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
+    if (storageRecoveryRequired) return;
+    try {
+      localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state));
+      setStorageError(false);
+    } catch (error) {
+      console.error('Failed to persist Pomodoro state:', error);
+      setStorageError(true);
+    }
+  }, [state, storageRecoveryRequired]);
   useEffect(() => { if (state.status !== 'running') return; const id = window.setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, [state.status]);
   const remaining = state.status === 'running' && state.endsAt ? Math.max(0, Math.ceil((state.endsAt - now) / 1000)) : state.remaining;
   useEffect(() => {
@@ -54,6 +65,8 @@ export const PomodoroTimer: React.FC = () => {
   const label = state.mode === 'focus' ? 'Focus' : state.mode === 'short' ? 'Short break' : 'Long break';
   const clock = formatTimerHMS(seconds).slice(3);
   return <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+    {storageRecoveryRequired && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"><p className="font-semibold">Saved Pomodoro data could not be read.</p><p className="mt-1">The saved value has been kept unchanged. Replace it with default timer settings to continue saving.</p><button type="button" onClick={() => { setState({ ...DEFAULT_POMODORO_STATE, historyTrackingFrom: getTodayStr() }); setStorageRecoveryRequired(false); }} className="mt-2 rounded-md border border-amber-500 px-2.5 py-1.5 font-semibold">Replace with defaults</button></div>}
+    {storageError && <p role="status" className="text-xs text-rose-700">Pomodoro changes could not be saved in this browser.</p>}
     <div className="flex items-start justify-between gap-4"><div><h2 className="text-base font-semibold text-slate-900">Pomodoro Timer</h2><p className="text-xs text-slate-500 mt-0.5">Focus in short blocks, then take a break. Focus time is counted by the study stopwatch; breaks pause it automatically.</p></div><button type="button" onClick={() => setState((s) => ({ ...s, muted: !s.muted }))} className="p-2 rounded-lg border border-slate-200 text-slate-600" aria-label={state.muted ? 'Unmute notification' : 'Mute notification'}>{state.muted ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}</button></div>
     <div className="flex flex-wrap gap-2">{(['focus','short','long'] as Mode[]).map((m) => <button type="button" key={m} onClick={() => chooseMode(m)} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${state.mode === m ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{m === 'focus' ? 'Focus' : m === 'short' ? 'Short Break' : 'Long Break'}</button>)}</div>
     <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2"><div className="relative w-44 h-44 rounded-full grid place-items-center" style={{ background: `conic-gradient(${state.mode === 'focus' ? 'var(--app-accent)' : 'var(--app-success)'} ${progress * 360}deg, var(--app-border) 0deg)` }}><div className="absolute inset-2 rounded-full bg-white grid place-items-center"><div className="text-center"><div className="text-4xl font-mono font-bold tabular-nums text-slate-900">{clock}</div><div className="text-xs font-medium text-slate-500 mt-1">{label}</div></div></div></div>

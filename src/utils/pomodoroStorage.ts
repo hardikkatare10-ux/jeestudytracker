@@ -22,6 +22,11 @@ export interface PomodoroHistorySnapshot {
   historyTrackingFrom: string;
 }
 
+export interface PomodoroStateLoad {
+  state: PomodoroStoredState;
+  recoveryRequired: boolean;
+}
+
 export const DEFAULT_POMODORO_STATE: PomodoroStoredState = {
   mode: 'focus',
   status: 'idle',
@@ -37,13 +42,21 @@ export const DEFAULT_POMODORO_STATE: PomodoroStoredState = {
   muted: false,
 };
 
-export function loadPomodoroState(): PomodoroStoredState {
+export function loadPomodoroState(storage: Pick<Storage, 'getItem'> = localStorage): PomodoroStateLoad {
   try {
-    const raw = localStorage.getItem(POMODORO_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_POMODORO_STATE, historyTrackingFrom: getTodayStr() };
-    const parsed = JSON.parse(raw) as Partial<PomodoroStoredState>;
+    const raw = storage.getItem(POMODORO_STORAGE_KEY);
+    if (!raw) return { state: { ...DEFAULT_POMODORO_STATE, historyTrackingFrom: getTodayStr() }, recoveryRequired: false };
+    const parsed = JSON.parse(raw) as Partial<PomodoroStoredState> | null;
+    if (
+      !parsed || typeof parsed !== 'object' ||
+      (parsed.mode !== undefined && !['focus', 'short', 'long'].includes(parsed.mode)) ||
+      (parsed.status !== undefined && !['idle', 'running', 'paused'].includes(parsed.status)) ||
+      (parsed.focus !== undefined && (typeof parsed.focus !== 'number' || parsed.focus < 1 || parsed.focus > 180)) ||
+      (parsed.short !== undefined && (typeof parsed.short !== 'number' || parsed.short < 1 || parsed.short > 180)) ||
+      (parsed.long !== undefined && (typeof parsed.long !== 'number' || parsed.long < 1 || parsed.long > 180))
+    ) throw new Error('Unsupported saved Pomodoro data');
     const hasDateHistory = Array.isArray(parsed.completedDates) && typeof parsed.historyTrackingFrom === 'string';
-    return {
+    return { state: {
       ...DEFAULT_POMODORO_STATE,
       ...parsed,
       completedDates: Array.isArray(parsed.completedDates) ? parsed.completedDates : [],
@@ -52,9 +65,9 @@ export function loadPomodoroState(): PomodoroStoredState {
         : hasDateHistory
           ? getTodayStr()
           : addDays(getTodayStr(), 1),
-    };
+    }, recoveryRequired: false };
   } catch {
-    return { ...DEFAULT_POMODORO_STATE, historyTrackingFrom: getTodayStr() };
+    return { state: { ...DEFAULT_POMODORO_STATE, historyTrackingFrom: getTodayStr() }, recoveryRequired: true };
   }
 }
 

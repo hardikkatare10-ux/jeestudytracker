@@ -480,21 +480,27 @@ export function migrateDataToV3(parsed: Partial<JeeAppData>): JeeAppData {
   };
 }
 
-function loadFromStorage(): JeeAppData {
+interface StoredAppDataLoad {
+  data: JeeAppData;
+  recoveryRequired: boolean;
+}
+
+function loadFromStorage(): StoredAppDataLoad {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return createInitialAppData();
+      return { data: createInitialAppData(), recoveryRequired: false };
     }
     const parsed = JSON.parse(raw) as Partial<JeeAppData>;
-    return migrateDataToV3(parsed);
+    return { data: migrateDataToV3(parsed), recoveryRequired: false };
   } catch {
-    return createInitialAppData();
+    return { data: createInitialAppData(), recoveryRequired: true };
   }
 }
 
 interface AppContextValue {
   data: JeeAppData;
+  storageRecoveryRequired: boolean;
   toasts: ToastMessage[];
   confirmState: ConfirmOptions | null;
   dismissToast: (id: string) => void;
@@ -600,13 +606,19 @@ const TimerClockProvider: React.FC<{ timer: TimerState; children: React.ReactNod
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<JeeAppData>(() => loadFromStorage());
+  const [initialLoad] = useState(loadFromStorage);
+  const [data, setData] = useState<JeeAppData>(initialLoad.data);
+  const [storageRecoveryRequired, setStorageRecoveryRequired] = useState(initialLoad.recoveryRequired);
   const skipStoragePersistRef = useRef(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
 
   useEffect(() => {
-    const reloadAfterExtensionSync = () => setData(loadFromStorage());
+    const reloadAfterExtensionSync = () => {
+      const loaded = loadFromStorage();
+      setData(loaded.data);
+      setStorageRecoveryRequired(loaded.recoveryRequired);
+    };
     window.addEventListener('jee-extension-sync-updated', reloadAfterExtensionSync);
     return () => window.removeEventListener('jee-extension-sync-updated', reloadAfterExtensionSync);
   }, []);
@@ -617,6 +629,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         skipStoragePersistRef.current = true;
         setData(migrateDataToV3(JSON.parse(event.newValue) as Partial<JeeAppData>));
+        setStorageRecoveryRequired(false);
       } catch (error) {
         console.error('Could not reload JEE study data changed in another tab:', error);
       }
@@ -627,6 +640,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persist to LocalStorage automatically on every change
   useEffect(() => {
+    if (storageRecoveryRequired) return;
     if (skipStoragePersistRef.current) {
       skipStoragePersistRef.current = false;
       return;
@@ -651,7 +665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (err) {
       console.error('Failed to persist JEE Command Center state:', err);
     }
-  }, [data]);
+  }, [data, storageRecoveryRequired]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -664,6 +678,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
   }, []);
+
+  useEffect(() => {
+    if (storageRecoveryRequired) {
+      showToast('Saved app data could not be read. Import a backup or reset app data in Settings to resume saving.', 'warning');
+    }
+  }, [storageRecoveryRequired, showToast]);
 
   const requestConfirm = useCallback((opts: ConfirmOptions) => {
     setConfirmState(opts);
@@ -992,7 +1012,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // TIMER & STUDY SESSIONS
   const startTimer = useCallback(
     async (config: { subject: Subject; chapterId: string | null; topic: string; studyType: StudyType }) => {
-      if (loadFromStorage().timer.status !== 'idle') {
+      if (loadFromStorage().data.timer.status !== 'idle') {
         showToast('A study timer is already active. Pause or stop it before starting another.', 'warning');
         return;
       }
@@ -1015,7 +1035,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(reservation.error || 'Another study timer is active.', 'warning');
         return;
       }
-      if (loadFromStorage().timer.status !== 'idle') {
+      if (loadFromStorage().data.timer.status !== 'idle') {
         window.postMessage({
           source: 'jee-study-website',
           type: 'RELEASE_WEBSITE_TIMER',
@@ -1030,7 +1050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const pauseTimer = useCallback(async () => {
-    const current = loadFromStorage().timer;
+    const current = loadFromStorage().data.timer;
     if (current.status !== 'running' || !current.startedAtMs) return;
     const now = Date.now();
     const timer: TimerState = {
@@ -1050,7 +1070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   const resumeTimer = useCallback(async () => {
-    const current = loadFromStorage().timer;
+    const current = loadFromStorage().data.timer;
     if (current.status !== 'paused') return;
     const now = Date.now();
     const timer: TimerState = {
@@ -1070,7 +1090,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   const discardTimer = useCallback(async () => {
-    const current = loadFromStorage().timer;
+    const current = loadFromStorage().data.timer;
     if (current.status === 'idle') return;
     const timer: TimerState = { ...DEFAULT_TIMER_STATE };
     const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', timer);
@@ -1087,7 +1107,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const stopAndSaveTimer = useCallback(
     async (rating: 1 | 2 | 3 | 4 | 5, notes: string) => {
-      const current = loadFromStorage().timer;
+      const current = loadFromStorage().data.timer;
       if (current.status === 'idle') return;
       const response = await requestExtensionTimer('UPDATE_WEBSITE_TIMER', { ...DEFAULT_TIMER_STATE });
       if (response && !response.ok) {
@@ -1515,6 +1535,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const importAppData = useCallback(
     (newData: JeeAppData) => {
       setData(migrateDataToV3(newData));
+      setStorageRecoveryRequired(false);
       showToast('Backup restored successfully');
     },
     [showToast]
@@ -1539,6 +1560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setData(fresh);
+    setStorageRecoveryRequired(false);
     if (storageErrors.length > 0) {
       showToast(
         `App data was reset, but browser storage could not fully clear ${storageErrors.join(' and ')}.`,
@@ -1553,6 +1575,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         data,
+        storageRecoveryRequired,
         toasts,
         confirmState,
         dismissToast,

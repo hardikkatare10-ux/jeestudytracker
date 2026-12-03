@@ -8,7 +8,7 @@ import { canPromptPwaInstall, isPwaInstalled, promptPwaInstall, subscribeToPwaIn
 import { DailyParentReportSection } from '../components/DailyParentReportSection';
 
 export const SettingsPage: React.FC = () => {
-  const { data, updateSettings, importAppData, resetAppData, requestConfirm, showToast } = useApp();
+  const { data, storageRecoveryRequired, updateSettings, importAppData, resetAppData, requestConfirm, showToast } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [studentName, setStudentName] = useState(data.settings.studentName);
@@ -197,6 +197,12 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl space-y-6">
+      {storageRecoveryRequired && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-semibold">Saved app data needs recovery</p>
+          <p className="mt-1">The saved data could not be read, so it has been kept unchanged. Import a valid backup below or reset app data to start saving again.</p>
+        </div>
+      )}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Install &amp; use on your devices</h2>
