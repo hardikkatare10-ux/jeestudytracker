@@ -10,11 +10,11 @@ View your app in AI Studio: https://ai.studio/apps/83d99428-4a70-44d4-b38b-706cc
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:** Node.js and Bun (the repository's `bun.lock` is the canonical dependency lockfile).
 
 
 1. Install dependencies:
-   `npm install`
+   `bun install`
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`

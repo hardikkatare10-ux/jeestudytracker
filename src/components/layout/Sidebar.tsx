@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -50,6 +50,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
 }) => {
   const { data } = useApp();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => window.matchMedia('(max-width: 1023px)').matches
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 1023px)');
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen || !isMobileViewport) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+    };
+  }, [mobileOpen, isMobileViewport]);
 
   return (
     <>
@@ -63,10 +84,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
+        id="primary-navigation"
         className={`fixed top-0 left-0 z-50 h-full bg-white border-r border-slate-200 flex flex-col transition-all duration-200 ease-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${collapsed ? 'lg:w-[76px] w-64' : 'w-64'}`}
         aria-label="Primary Sidebar Navigation"
+        inert={isMobileViewport && !mobileOpen}
+        onKeyDown={(event) => {
+          if (!mobileOpen) return;
+          if (event.key === 'Escape') {
+            onCloseMobile();
+            return;
+          }
+          if (event.key !== 'Tab') return;
+          const focusable = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+          ).filter((element) => element.getClientRects().length > 0);
+          if (!focusable.length) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
       >
         {/* Brand Header */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-slate-200 shrink-0">
@@ -91,6 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </NavLink>
 
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
             className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"

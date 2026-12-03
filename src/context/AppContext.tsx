@@ -495,7 +495,6 @@ function loadFromStorage(): JeeAppData {
 
 interface AppContextValue {
   data: JeeAppData;
-  elapsedTimerSeconds: number;
   toasts: ToastMessage[];
   confirmState: ConfirmOptions | null;
   dismissToast: (id: string) => void;
@@ -576,13 +575,35 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+const TimerClockContext = createContext<number | null>(null);
+
+const TimerClockProvider: React.FC<{ timer: TimerState; children: React.ReactNode }> = ({
+  timer,
+  children,
+}) => {
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (timer.status !== 'running') return;
+    setNowTick(Date.now());
+    const interval = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [timer.status]);
+
+  const elapsedTimerSeconds = getAccumulatedActiveSeconds(timer, nowTick);
+
+  return (
+    <TimerClockContext.Provider value={elapsedTimerSeconds}>
+      {children}
+    </TimerClockContext.Provider>
+  );
+};
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<JeeAppData>(() => loadFromStorage());
   const skipStoragePersistRef = useRef(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
-  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const reloadAfterExtensionSync = () => setData(loadFromStorage());
@@ -631,20 +652,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.error('Failed to persist JEE Command Center state:', err);
     }
   }, [data]);
-
-  // Real-time ticking for running timer
-  useEffect(() => {
-    if (data.timer.status !== 'running') return;
-    setNowTick(Date.now());
-    const interval = window.setInterval(() => {
-      setNowTick(Date.now());
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [data.timer.status]);
-
-  const elapsedTimerSeconds = (() => {
-    return getAccumulatedActiveSeconds(data.timer, nowTick);
-  })();
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -1016,7 +1023,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast('A study timer was started in another tab. The new timer was not started.', 'warning');
         return;
       }
-      setNowTick(now);
       setData((prev) => ({ ...prev, timer }));
       showToast('Study timer started');
     },
@@ -1058,7 +1064,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(response.error || 'Could not synchronize the timer resume.', 'warning');
       return;
     }
-    setNowTick(now);
     setData((prev) => prev.timer.status === 'paused'
       ? { ...prev, timer }
       : prev);
@@ -1548,7 +1553,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         data,
-        elapsedTimerSeconds,
         toasts,
         confirmState,
         dismissToast,
@@ -1602,7 +1606,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetAppData,
       }}
     >
-      {children}
+      <TimerClockProvider timer={data.timer}>{children}</TimerClockProvider>
     </AppContext.Provider>
   );
 };
@@ -1611,4 +1615,12 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used inside AppProvider');
   return ctx;
+}
+
+export function useElapsedTimerSeconds(): number {
+  const elapsedTimerSeconds = useContext(TimerClockContext);
+  if (elapsedTimerSeconds === null) {
+    throw new Error('useElapsedTimerSeconds must be used inside AppProvider');
+  }
+  return elapsedTimerSeconds;
 }

@@ -733,7 +733,7 @@ export const DailyParentReportSection: React.FC = () => {
               <input type="date" value={reportDate} max={getKolkataDate()} onChange={(event) => event.target.value && setReportDate(event.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" aria-label="Report preview date" />
             </div>
             {previewUrl ? (
-              <img src={previewUrl} alt={`Daily study report for ${reportDate}`} className="mx-auto max-h-[560px] w-auto max-w-full rounded-lg border border-slate-200 shadow-sm" />
+              <img src={previewUrl} alt={`Daily study report for ${reportDate}`} width={1080} height={1350} className="mx-auto max-h-[560px] w-auto max-w-full rounded-lg border border-slate-200 shadow-sm" />
             ) : (
               <div className="grid min-h-64 place-items-center rounded-lg bg-slate-50 text-center text-xs text-slate-500">
                 {previewError || 'Generating image preview…'}

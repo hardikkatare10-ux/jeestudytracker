@@ -192,6 +192,7 @@ export const NotesPage: React.FC = () => {
           <select
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value as Subject | 'General' | 'All')}
+            aria-label="Filter notes by subject"
             className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
           >
             <option value="All">All Subjects</option>
@@ -209,6 +210,7 @@ export const NotesPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search notes or resource links"
               placeholder="Search notes or links..."
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg"
             />
@@ -244,9 +246,9 @@ export const NotesPage: React.FC = () => {
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900 leading-snug">
+                    <h2 className="text-sm font-semibold text-slate-900 leading-snug">
                       {note.title}
-                    </h3>
+                    </h2>
                     <button
                       type="button"
                       onClick={() => updateNote(note.id, { pinned: !note.pinned })}
@@ -348,6 +350,7 @@ export const NotesPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Note Title</label>
             <input
               type="text"
+              aria-label="Note title"
               required
               value={nTitle}
               onChange={(e) => setNTitle(e.target.value)}
@@ -359,6 +362,7 @@ export const NotesPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Note subject"
                 value={nSubject}
                 onChange={(e) => {
                   setNSubject(e.target.value as Subject | 'General');
@@ -375,6 +379,7 @@ export const NotesPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
               <select
+                aria-label="Note chapter"
                 value={nChapterId}
                 onChange={(e) => setNChapterId(e.target.value)}
                 disabled={nSubject === 'General'}
@@ -393,6 +398,7 @@ export const NotesPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Content</label>
             <textarea
               rows={5}
+              aria-label="Note content"
               value={nContent}
               onChange={(e) => setNContent(e.target.value)}
               placeholder="Write your notes here..."
@@ -443,6 +449,7 @@ export const NotesPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Resource Title</label>
             <input
               type="text"
+              aria-label="Resource title"
               required
               value={rTitle}
               onChange={(e) => setRTitle(e.target.value)}
@@ -454,6 +461,7 @@ export const NotesPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">URL</label>
             <input
               type="url"
+              aria-label="Resource URL"
               required
               value={rUrl}
               onChange={(e) => setRUrl(e.target.value)}
@@ -465,6 +473,7 @@ export const NotesPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
               <select
+                aria-label="Resource category"
                 value={rCategory}
                 onChange={(e) => setRCategory(e.target.value as ResourceLink['category'])}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -479,6 +488,7 @@ export const NotesPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Resource subject"
                 value={rSubject}
                 onChange={(e) => {
                   setRSubject(e.target.value as Subject | 'General');
@@ -495,6 +505,7 @@ export const NotesPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
               <select
+                aria-label="Resource chapter"
                 value={rChapterId}
                 onChange={(e) => setRChapterId(e.target.value)}
                 disabled={rSubject === 'General'}

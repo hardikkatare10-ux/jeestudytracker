@@ -533,6 +533,7 @@ export const CalendarPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Event Title</label>
             <input
               type="text"
+              aria-label="Event title"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -546,6 +547,7 @@ export const CalendarPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
               <input
                 type="date"
+                aria-label="Event date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -556,6 +558,7 @@ export const CalendarPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Time</label>
               <input
                 type="time"
+                aria-label="Event time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -567,6 +570,7 @@ export const CalendarPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Event Type</label>
               <select
+                aria-label="Event type"
                 value={type}
                 onChange={(e) => setType(e.target.value as CalendarEventType)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -580,6 +584,7 @@ export const CalendarPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Event subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value as Subject | 'General')}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -596,6 +601,7 @@ export const CalendarPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
             <textarea
               rows={2}
+              aria-label="Event description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"

@@ -1,24 +1,28 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Plus, Pause, Play, Clock } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, useElapsedTimerSeconds } from '../../context/AppContext';
 import { formatTimerHMS } from '../../utils/dateUtils';
 import { NAV_ITEMS } from './Sidebar';
 
 interface TopBarProps {
   onOpenMobileMenu: () => void;
+  mobileMenuOpen: boolean;
   onQuickLogStudy: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu, onQuickLogStudy }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu, mobileMenuOpen, onQuickLogStudy }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { data, elapsedTimerSeconds, pauseTimer, resumeTimer } = useApp();
+  const elapsedTimerSeconds = useElapsedTimerSeconds();
+  const { data, pauseTimer, resumeTimer } = useApp();
 
   const currentNav = NAV_ITEMS.find((item) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
   );
-  const pageTitle = currentNav?.label || 'Dashboard';
+  const isMockExamRoute = location.pathname === '/mock-exam';
+  const pageTitle = isMockExamRoute ? 'Timed Mock Exam' : currentNav?.label || 'Dashboard';
+  const PageHeading = isMockExamRoute ? 'p' : 'h1';
 
   const isTimerActive = data.timer.status !== 'idle';
 
@@ -30,43 +34,52 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu, onQuickLogStud
           onClick={onOpenMobileMenu}
           className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
           aria-label="Open navigation menu"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="primary-navigation"
         >
           <Menu className="w-5 h-5" />
         </button>
         <div className="min-w-0">
-          <h1 className="font-display text-base sm:text-lg font-semibold text-slate-900 truncate">
+          <PageHeading className="font-display text-base sm:text-lg font-semibold text-slate-900 truncate">
             {pageTitle}
-          </h1>
+          </PageHeading>
         </div>
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
-        {isTimerActive && (
-          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5">
-            <button
-              type="button"
-              onClick={() => navigate('/sessions')}
-              className="flex items-center gap-1.5 text-xs font-mono tabular-nums font-semibold text-blue-700 whitespace-nowrap"
-              title="Open Study Timer"
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>{formatTimerHMS(elapsedTimerSeconds)}</span>
-            </button>
-            <button
-              type="button"
-              onClick={data.timer.status === 'running' ? pauseTimer : resumeTimer}
-              className={`p-1 rounded transition-colors ${data.timer.status === 'running' ? 'timer-pause' : 'timer-start'}`}
-              aria-label={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
-              title={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
-            >
-              {data.timer.status === 'running' ? (
-                <Pause className="w-3.5 h-3.5" />
-              ) : (
-                <Play className="w-3.5 h-3.5" />
-              )}
-            </button>
-          </div>
-        )}
+        <div
+          className={`flex h-9 min-w-[9rem] items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 ${
+            isTimerActive ? '' : 'invisible'
+          }`}
+          aria-hidden={!isTimerActive}
+        >
+          {isTimerActive && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/sessions')}
+                className="flex items-center gap-1.5 text-xs font-mono tabular-nums font-semibold text-blue-700 whitespace-nowrap"
+                title="Open Study Timer"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>{formatTimerHMS(elapsedTimerSeconds)}</span>
+              </button>
+              <button
+                type="button"
+                onClick={data.timer.status === 'running' ? pauseTimer : resumeTimer}
+                className={`p-1 rounded transition-colors ${data.timer.status === 'running' ? 'timer-pause' : 'timer-start'}`}
+                aria-label={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
+                title={data.timer.status === 'running' ? 'Pause timer' : 'Resume timer'}
+              >
+                {data.timer.status === 'running' ? (
+                  <Pause className="w-3.5 h-3.5" />
+                ) : (
+                  <Play className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </>
+          )}
+        </div>
 
         <button
           type="button"

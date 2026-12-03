@@ -293,7 +293,7 @@ export const AnalyticsPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Weekly Study Trends */}
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Weekly Study Trends</h3>
+          <h2 className="text-sm font-semibold text-slate-900">Weekly Study Trends</h2>
           <p className="text-xs text-slate-500 mb-4">Total hours logged per week in selected range</p>
           {weeklyTrends.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-slate-400">
@@ -316,7 +316,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* Monthly Study Trends */}
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Monthly Study Trends</h3>
+          <h2 className="text-sm font-semibold text-slate-900">Monthly Study Trends</h2>
           <p className="text-xs text-slate-500 mb-4">Cumulative monthly study hours</p>
           {monthlyTrends.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-slate-400">
@@ -339,7 +339,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* Subject-wise Distribution & Class-wise Syllabus Completion */}
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Subject-wise Study Distribution</h3>
+          <h2 className="text-sm font-semibold text-slate-900">Subject-wise Study Distribution</h2>
           <p className="text-xs text-slate-500 mb-4">Hours per subject in selected range</p>
           {subjectDist.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-slate-400">
@@ -374,7 +374,7 @@ export const AnalyticsPage: React.FC = () => {
         {/* Class-wise Syllabus & Chapter Completion Trends */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Class-wise Syllabus &amp; Chapter Completion</h3>
+            <h2 className="text-sm font-semibold text-slate-900">Class-wise Syllabus &amp; Chapter Completion</h2>
             <p className="text-xs text-slate-500">Breakdown across Class 11 &amp; Class 12</p>
           </div>
           <div className="space-y-3">
@@ -396,7 +396,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* Chapter Completion Trend Over Time */}
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Chapter Completion Trends</h3>
+          <h2 className="text-sm font-semibold text-slate-900">Chapter Completion Trends</h2>
           <p className="text-xs text-slate-500 mb-4">Chapters marked completed by date in selected range</p>
           {chapterTrendData.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-slate-400">
@@ -420,7 +420,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* Mock Test Performance in Range */}
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h3 className="text-sm font-semibold text-slate-900">Mock Test Performance</h3>
+          <h2 className="text-sm font-semibold text-slate-900">Mock Test Performance</h2>
           <p className="text-xs text-slate-500 mb-4">Total marks &amp; accuracy across tests in range</p>
           {filteredTests.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-xs text-slate-400">
@@ -454,7 +454,7 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Habit Consistency Chart */}
       <div className="bg-white border border-slate-200 rounded-xl p-5">
-        <h3 className="text-sm font-semibold text-slate-900">Habit Consistency Breakdown</h3>
+        <h2 className="text-sm font-semibold text-slate-900">Habit Consistency Breakdown</h2>
         <p className="text-xs text-slate-500 mb-4">7-day completion percentage per tracked habit</p>
         <div className="h-60 w-full">
           <ResponsiveContainer width="100%" height="100%">

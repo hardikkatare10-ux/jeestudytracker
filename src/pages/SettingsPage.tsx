@@ -273,8 +273,9 @@ export const SettingsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Student Name</label>
+            <label htmlFor="student-name" className="block text-xs font-medium text-slate-700 mb-1">Student Name</label>
             <input
+              id="student-name"
               type="text"
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
@@ -282,8 +283,9 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Target Examination Year</label>
+            <label htmlFor="target-exam-year" className="block text-xs font-medium text-slate-700 mb-1">Target Examination Year</label>
             <input
+              id="target-exam-year"
               type="text"
               value={targetExamYear}
               onChange={(e) => setTargetExamYear(e.target.value)}
@@ -295,8 +297,9 @@ export const SettingsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Daily Study Target (Hours)</label>
+            <label htmlFor="daily-study-target" className="block text-xs font-medium text-slate-700 mb-1">Daily Study Target (Hours)</label>
             <input
+              id="daily-study-target"
               type="number"
               step="0.5"
               min="0.5"
@@ -307,8 +310,9 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Weekly Study Target (Hours)</label>
+            <label htmlFor="weekly-study-target" className="block text-xs font-medium text-slate-700 mb-1">Weekly Study Target (Hours)</label>
             <input
+              id="weekly-study-target"
               type="number"
               step="1"
               min="1"
@@ -322,8 +326,9 @@ export const SettingsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Preferred Study Schedule</label>
+            <label htmlFor="preferred-study-schedule" className="block text-xs font-medium text-slate-700 mb-1">Preferred Study Schedule</label>
             <input
+              id="preferred-study-schedule"
               type="text"
               value={preferredSchedule}
               onChange={(e) => setPreferredSchedule(e.target.value)}
@@ -331,8 +336,9 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Syllabus Version / Year</label>
+            <label htmlFor="syllabus-version" className="block text-xs font-medium text-slate-700 mb-1">Syllabus Version / Year</label>
             <input
+              id="syllabus-version"
               type="text"
               value={syllabusVersion}
               onChange={(e) => setSyllabusVersion(e.target.value)}
@@ -348,8 +354,9 @@ export const SettingsPage: React.FC = () => {
           <div className="grid grid-cols-5 gap-3 max-w-md">
             {([0, 1, 2, 3, 4] as const).map((idx) => (
               <div key={idx}>
-                <span className="block text-[11px] text-slate-500 mb-1">Rev {idx + 1}</span>
+                <label htmlFor={`revision-interval-${idx + 1}`} className="block text-[11px] text-slate-500 mb-1">Rev {idx + 1}</label>
                 <input
+                  id={`revision-interval-${idx + 1}`}
                   type="number"
                   min={1}
                   value={intervals[idx]}

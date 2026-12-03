@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Play, Pause, Square, RotateCcw, Plus, Pencil, Trash2, Clock } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, useElapsedTimerSeconds } from '../context/AppContext';
 import { StudySession, StudyType, Subject } from '../types/jee';
 import {
   calculateDurationMinutes,
@@ -15,11 +15,12 @@ import { getStudyHoursStats } from '../utils/calculations';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PomodoroTimer } from '../components/PomodoroTimer';
+import { sortStudySessionsNewestFirst } from '../utils/studySessions';
 
 export const StudySessionsPage: React.FC = () => {
+  const elapsedTimerSeconds = useElapsedTimerSeconds();
   const {
     data,
-    elapsedTimerSeconds,
     startTimer,
     pauseTimer,
     resumeTimer,
@@ -62,11 +63,11 @@ export const StudySessionsPage: React.FC = () => {
   const computedDuration = calculateDurationMinutes(fStart, fEnd);
 
   const filteredSessions = useMemo(() => {
-    return data.sessions.filter((s) => {
-      if (subjectFilter !== 'All' && s.subject !== subjectFilter) return false;
-      if (typeFilter !== 'All' && s.studyType !== typeFilter) return false;
-      return true;
+    const filtered = data.sessions.filter((s) => {
+      return (subjectFilter === 'All' || s.subject === subjectFilter) &&
+        (typeFilter === 'All' || s.studyType === typeFilter);
     });
+    return sortStudySessionsNewestFirst(filtered);
   }, [data.sessions, subjectFilter, typeFilter]);
 
   const openAddModal = () => {
@@ -187,8 +188,8 @@ export const StudySessionsPage: React.FC = () => {
 
       {/* Live Persistent Study Timer */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 flex-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
+          <div className="space-y-3 min-w-0">
             <div>
               <h2 className="text-base font-semibold text-slate-900">Live Study Timer</h2>
               <p className="text-xs text-slate-500">
@@ -201,6 +202,7 @@ export const StudySessionsPage: React.FC = () => {
                 <label className="block text-[11px] font-medium text-slate-500 mb-1">Subject</label>
                 <select
                   value={data.timer.subject}
+                  aria-label="Timer subject"
                   onChange={(e) =>
                     updateTimerConfig({ subject: e.target.value as Subject, chapterId: null })
                   }
@@ -216,6 +218,7 @@ export const StudySessionsPage: React.FC = () => {
                 <label className="block text-[11px] font-medium text-slate-500 mb-1">Chapter</label>
                 <select
                   value={data.timer.chapterId || ''}
+                  aria-label="Timer chapter"
                   onChange={(e) => updateTimerConfig({ chapterId: e.target.value || null })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
                 >
@@ -232,6 +235,7 @@ export const StudySessionsPage: React.FC = () => {
                 <label className="block text-[11px] font-medium text-slate-500 mb-1">Study Type</label>
                 <select
                   value={data.timer.studyType}
+                  aria-label="Timer study type"
                   onChange={(e) => updateTimerConfig({ studyType: e.target.value as StudyType })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
                 >
@@ -248,6 +252,7 @@ export const StudySessionsPage: React.FC = () => {
                 <input
                   type="text"
                   value={data.timer.topic}
+                  aria-label="Timer topic"
                   onChange={(e) => updateTimerConfig({ topic: e.target.value })}
                   placeholder="Optional focus topic..."
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
@@ -256,12 +261,12 @@ export const StudySessionsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col items-center lg:items-end justify-between gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 lg:pl-6 shrink-0">
-            <div className="text-4xl sm:text-5xl font-mono tabular-nums font-bold tracking-tight text-slate-900">
+          <div className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-1 items-center gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-200 lg:pl-6 min-w-0">
+            <div className="w-[10ch] text-center text-4xl sm:text-5xl font-mono tabular-nums font-bold tracking-tight text-slate-900">
               {formatTimerHMS(elapsedTimerSeconds)}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full min-w-0 grid-cols-3 gap-2">
               {data.timer.status === 'idle' && (
                 <button
                   type="button"
@@ -273,7 +278,7 @@ export const StudySessionsPage: React.FC = () => {
                       studyType: data.timer.studyType,
                     })
                   }
-                  className="timer-start inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-start col-span-3 inline-flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-white transition-colors whitespace-nowrap sm:h-10 sm:flex-row sm:gap-1"
                 >
                   <Play className="w-4 h-4" />
                   <span>Start Timer</span>
@@ -284,7 +289,7 @@ export const StudySessionsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={pauseTimer}
-                  className="timer-pause inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-pause inline-flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium text-slate-800 transition-colors whitespace-nowrap sm:h-10 sm:flex-row sm:gap-1"
                 >
                   <Pause className="w-4 h-4" />
                   <span>Pause</span>
@@ -295,7 +300,7 @@ export const StudySessionsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={resumeTimer}
-                  className="timer-start inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                  className="timer-start inline-flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium text-white transition-colors whitespace-nowrap sm:h-10 sm:flex-row sm:gap-1"
                 >
                   <Play className="w-4 h-4" />
                   <span>Resume</span>
@@ -311,7 +316,7 @@ export const StudySessionsPage: React.FC = () => {
                       setStopNotes('');
                       setStopModalOpen(true);
                     }}
-                    className="timer-save inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                    className="timer-save inline-flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium text-white transition-colors whitespace-nowrap sm:h-10 sm:flex-row sm:gap-1"
                   >
                     <Square className="w-4 h-4" />
                     <span>Stop &amp; Save</span>
@@ -319,7 +324,7 @@ export const StudySessionsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => requestConfirm({ title: 'Reset Stopwatch', message: 'Discard the elapsed active stopwatch time? This cannot be undone.', confirmLabel: 'Reset Stopwatch', danger: true, onConfirm: discardTimer })}
-                    className="timer-reset inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap"
+                    className="timer-reset inline-flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium text-slate-600 transition-colors whitespace-nowrap sm:h-10 sm:flex-row sm:gap-1"
                     title="Discard active timer"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -358,6 +363,7 @@ export const StudySessionsPage: React.FC = () => {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as StudyType | 'All')}
+              aria-label="Filter study sessions by type"
               className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg"
             >
               <option value="All">All Study Types</option>
@@ -531,6 +537,7 @@ export const StudySessionsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
               <input
                 type="date"
+                aria-label="Session date"
                 required
                 value={fDate}
                 onChange={(e) => setFDate(e.target.value)}
@@ -540,6 +547,7 @@ export const StudySessionsPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Session subject"
                 value={fSubject}
                 onChange={(e) => {
                   setFSubject(e.target.value as Subject);
@@ -558,6 +566,7 @@ export const StudySessionsPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
               <select
+                aria-label="Session chapter"
                 value={fChapterId}
                 onChange={(e) => setFChapterId(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -573,6 +582,7 @@ export const StudySessionsPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Study Type</label>
               <select
+                aria-label="Session study type"
                 value={fType}
                 onChange={(e) => setFType(e.target.value as StudyType)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -590,6 +600,7 @@ export const StudySessionsPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Topic</label>
             <input
               type="text"
+              aria-label="Session topic"
               value={fTopic}
               onChange={(e) => setFTopic(e.target.value)}
               placeholder="Topic covered..."
@@ -602,6 +613,7 @@ export const StudySessionsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Start Time</label>
               <input
                 type="time"
+                aria-label="Session start time"
                 required
                 value={fStart}
                 onChange={(e) => setFStart(e.target.value)}
@@ -612,6 +624,7 @@ export const StudySessionsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">End Time</label>
               <input
                 type="time"
+                aria-label="Session end time"
                 required
                 value={fEnd}
                 onChange={(e) => setFEnd(e.target.value)}
@@ -633,6 +646,8 @@ export const StudySessionsPage: React.FC = () => {
                 <button
                   key={r}
                   type="button"
+                  aria-label={`Productivity rating ${r} out of 5`}
+                  aria-pressed={fRating === r}
                   onClick={() => setFRating(r)}
                   className={`px-3.5 py-1.5 text-sm font-mono rounded-lg border ${
                     fRating === r
@@ -650,6 +665,7 @@ export const StudySessionsPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
             <textarea
               rows={2}
+              aria-label="Session notes"
               value={fNotes}
               onChange={(e) => setFNotes(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"

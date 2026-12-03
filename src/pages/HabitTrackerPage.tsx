@@ -233,6 +233,7 @@ export const HabitTrackerPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Habit Title</label>
             <input
               type="text"
+              aria-label="Habit title"
               required
               value={habitTitle}
               onChange={(e) => setHabitTitle(e.target.value)}
@@ -243,6 +244,7 @@ export const HabitTrackerPage: React.FC = () => {
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Category / Subject</label>
             <select
+              aria-label="Habit category or subject"
               value={habitSubject}
               onChange={(e) => setHabitSubject(e.target.value as Habit['subject'])}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"

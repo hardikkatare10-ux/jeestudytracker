@@ -1,0 +1,33 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Mission IIT-JEE",
+    "documentationUrl": "https://jeestudytracker.vercel.app/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:jeestudytracker.vercel.app:llms-txt:documentation",
+      "displayName": "Mission IIT-JEE website and resource guide",
+      "type": "text/plain",
+      "url": "https://jeestudytracker.vercel.app/llms.txt"
+    },
+    {
+      "identifier": "urn:air:jeestudytracker.vercel.app:jee-question-bank:dataset",
+      "displayName": "JEE Main and Advanced question bank",
+      "type": "application/json",
+      "url": "https://jeestudytracker.vercel.app/data/question-bank/jee-question-bank.json"
+    },
+    {
+      "identifier": "urn:air:jeestudytracker.vercel.app:jee-main:dataset",
+      "displayName": "JEE Main question bank",
+      "type": "application/json",
+      "url": "https://jeestudytracker.vercel.app/data/question-bank/jee-main.json"
+    },
+    {
+      "identifier": "urn:air:jeestudytracker.vercel.app:jee-advanced:dataset",
+      "displayName": "JEE Advanced question bank",
+      "type": "application/json",
+      "url": "https://jeestudytracker.vercel.app/data/question-bank/jee-advanced.json"
+    }
+  ]
+}

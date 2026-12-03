@@ -259,7 +259,7 @@ export const MockTestsPage: React.FC = () => {
           {/* Performance Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-slate-900">Total Score &amp; Accuracy Trend</h3>
+              <h2 className="text-sm font-semibold text-slate-900">Total Score &amp; Accuracy Trend</h2>
               <p className="text-xs text-slate-500 mb-4">Chronological mock test progression</p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -278,7 +278,7 @@ export const MockTestsPage: React.FC = () => {
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-slate-900">Subject-wise Marks Comparison</h3>
+              <h2 className="text-sm font-semibold text-slate-900">Subject-wise Marks Comparison</h2>
               <p className="text-xs text-slate-500 mb-4">Physics, Chemistry, and Mathematics per test</p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -300,7 +300,7 @@ export const MockTestsPage: React.FC = () => {
           {/* Test History Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-              <h3 className="text-sm font-semibold text-slate-900">Test History &amp; Comparison</h3>
+              <h2 className="text-sm font-semibold text-slate-900">Test History &amp; Comparison</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -391,6 +391,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Test Name</label>
               <input
                 type="text"
+                aria-label="Mock test name"
                 required
                 value={testName}
                 onChange={(e) => setTestName(e.target.value)}
@@ -401,6 +402,7 @@ export const MockTestsPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Exam Type</label>
               <select
+                aria-label="Exam type"
                 value={examType}
                 onChange={(e) => setExamType(e.target.value as ExamType)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -418,6 +420,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
               <input
                 type="date"
+                aria-label="Mock test date"
                 required
                 value={testDate}
                 onChange={(e) => setTestDate(e.target.value)}
@@ -428,6 +431,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Physics</label>
               <input
                 type="number"
+                aria-label="Physics marks"
                 value={physicsMarks}
                 onChange={(e) => setPhysicsMarks(Number(e.target.value))}
                 className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -437,6 +441,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Chemistry</label>
               <input
                 type="number"
+                aria-label="Chemistry marks"
                 value={chemistryMarks}
                 onChange={(e) => setChemistryMarks(Number(e.target.value))}
                 className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -446,6 +451,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Maths</label>
               <input
                 type="number"
+                aria-label="Mathematics marks"
                 value={mathematicsMarks}
                 onChange={(e) => setMathematicsMarks(Number(e.target.value))}
                 className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -455,6 +461,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Max Marks</label>
               <input
                 type="number"
+                aria-label="Maximum marks"
                 min={1}
                 value={maxMarks}
                 onChange={(e) => setMaxMarks(Number(e.target.value))}
@@ -468,6 +475,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-600 mb-1">Correct</label>
               <input
                 type="number"
+                aria-label="Correct answers"
                 min={0}
                 value={correctQuestions}
                 onChange={(e) => setCorrectQuestions(Number(e.target.value))}
@@ -478,6 +486,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-600 mb-1">Incorrect</label>
               <input
                 type="number"
+                aria-label="Incorrect answers"
                 min={0}
                 value={incorrectQuestions}
                 onChange={(e) => setIncorrectQuestions(Number(e.target.value))}
@@ -488,6 +497,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-600 mb-1">Unattempted</label>
               <input
                 type="number"
+                aria-label="Unattempted questions"
                 min={0}
                 value={unattemptedQuestions}
                 onChange={(e) => setUnattemptedQuestions(Number(e.target.value))}
@@ -513,6 +523,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Percentile</label>
               <input
                 type="number"
+                aria-label="Percentile"
                 step="0.01"
                 min={0}
                 max={100}
@@ -525,6 +536,7 @@ export const MockTestsPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Rank</label>
               <input
                 type="number"
+                aria-label="Rank"
                 min={1}
                 value={rank}
                 onChange={(e) => setRank(e.target.value)}
@@ -537,6 +549,7 @@ export const MockTestsPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Analysis Notes</label>
             <textarea
               rows={2}
+              aria-label="Mock test analysis notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"

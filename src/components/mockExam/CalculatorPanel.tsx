@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Delete, Equal, X } from 'lucide-react';
 import { evaluateCalculatorExpression } from '../../utils/mockExam';
 
@@ -16,6 +16,9 @@ const calculatorKeys = [
 ];
 
 export const CalculatorPanel: React.FC<CalculatorPanelProps> = ({ open, onClose }) => {
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
   const [expression, setExpression] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -55,6 +58,33 @@ export const CalculatorPanel: React.FC<CalculatorPanelProps> = ({ open, onClose 
 
   useEffect(() => {
     if (!open) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+    const handleTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled])') || []
+      ).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleTab);
+    return () => {
+      window.removeEventListener('keydown', handleTab);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target;
@@ -87,17 +117,19 @@ export const CalculatorPanel: React.FC<CalculatorPanelProps> = ({ open, onClose 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/35 p-3 sm:items-center">
       <section
+        ref={dialogRef}
         className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        aria-label="On-screen calculator"
+        aria-labelledby={titleId}
         role="dialog"
         aria-modal="true"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Basic calculator</h2>
+            <h2 id={titleId} className="text-sm font-bold text-slate-900">Basic calculator</h2>
             <p className="text-[11px] text-slate-500">Keyboard: numbers, operators, Enter, Backspace</p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"

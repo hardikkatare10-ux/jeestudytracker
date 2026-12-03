@@ -59,6 +59,7 @@ export const StudySessionModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
             <input
               type="date"
+              aria-label="Date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -68,6 +69,7 @@ export const StudySessionModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
             <select
+              aria-label="Subject"
               value={subject}
               onChange={(e) => {
                 setSubject(e.target.value as Subject);
@@ -86,6 +88,7 @@ export const StudySessionModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
             <select
+              aria-label="Chapter"
               value={chapterId}
               onChange={(e) => setChapterId(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white"
@@ -101,6 +104,7 @@ export const StudySessionModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Study Type</label>
             <select
+              aria-label="Study Type"
               value={studyType}
               onChange={(e) => setStudyType(e.target.value as StudyType)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 bg-white"
@@ -118,6 +122,7 @@ export const StudySessionModal: React.FC<{
           <label className="block text-xs font-medium text-slate-700 mb-1">Topic / Focus Area</label>
           <input
             type="text"
+            aria-label="Topic / Focus Area"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="e.g. Rolling motion problems & PYQs"
@@ -130,6 +135,7 @@ export const StudySessionModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Start Time</label>
             <input
               type="time"
+              aria-label="Start Time"
               required
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
@@ -140,6 +146,7 @@ export const StudySessionModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">End Time</label>
             <input
               type="time"
+              aria-label="End Time"
               required
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
@@ -161,6 +168,8 @@ export const StudySessionModal: React.FC<{
               <button
                 key={r}
                 type="button"
+                aria-label={`Productivity rating ${r} out of 5`}
+                aria-pressed={rating === r}
                 onClick={() => setRating(r)}
                 className={`px-3.5 py-1.5 text-sm font-mono font-medium rounded-lg border transition-colors ${
                   rating === r
@@ -178,6 +187,7 @@ export const StudySessionModal: React.FC<{
           <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
           <textarea
             rows={2}
+            aria-label="Notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Key takeaways or mistakes to review..."
@@ -252,6 +262,7 @@ export const QuickTaskModal: React.FC<{
           <label className="block text-xs font-medium text-slate-700 mb-1">Task Title</label>
           <input
             type="text"
+            aria-label="Task Title"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -263,6 +274,7 @@ export const QuickTaskModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
             <select
+              aria-label="Subject"
               value={subject}
               onChange={(e) => {
                 setSubject(e.target.value as Subject | 'General');
@@ -279,6 +291,7 @@ export const QuickTaskModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
             <select
+              aria-label="Chapter"
               value={chapterId}
               onChange={(e) => setChapterId(e.target.value)}
               disabled={subject === 'General'}
@@ -297,6 +310,7 @@ export const QuickTaskModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Priority</label>
             <select
+              aria-label="Priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -310,6 +324,7 @@ export const QuickTaskModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Due Date</label>
             <input
               type="date"
+              aria-label="Due Date"
               required
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
@@ -320,6 +335,7 @@ export const QuickTaskModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Est. Duration (min)</label>
             <input
               type="number"
+              aria-label="Estimated Duration (minutes)"
               min={5}
               step={5}
               value={estimatedMinutes}
@@ -331,6 +347,7 @@ export const QuickTaskModal: React.FC<{
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">Initial Status</label>
           <select
+            aria-label="Initial Status"
             value={status}
             onChange={(e) => setStatus(e.target.value as TaskStatus)}
             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -392,6 +409,7 @@ export const ScheduleRevisionModal: React.FC<{
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
           <select
+            aria-label="Subject"
             value={subject}
             onChange={(e) => setSubject(e.target.value as Subject)}
             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -404,6 +422,7 @@ export const ScheduleRevisionModal: React.FC<{
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
           <select
+            aria-label="Chapter"
             required
             value={chapterId}
             onChange={(e) => setChapterId(e.target.value)}
@@ -420,6 +439,7 @@ export const ScheduleRevisionModal: React.FC<{
           <label className="block text-xs font-medium text-slate-700 mb-1">Revision Date</label>
           <input
             type="date"
+            aria-label="Revision Date"
             required
             value={nextDate}
             onChange={(e) => setNextDate(e.target.value)}
@@ -516,6 +536,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Test Name</label>
             <input
               type="text"
+              aria-label="Test Name"
               required
               value={testName}
               onChange={(e) => setTestName(e.target.value)}
@@ -526,6 +547,7 @@ export const QuickMockTestModal: React.FC<{
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Exam Type</label>
             <select
+              aria-label="Exam Type"
               value={examType}
               onChange={(e) => setExamType(e.target.value as ExamType)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -543,6 +565,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Test Date</label>
             <input
               type="date"
+              aria-label="Test Date"
               required
               value={testDate}
               onChange={(e) => setTestDate(e.target.value)}
@@ -553,6 +576,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Physics</label>
             <input
               type="number"
+              aria-label="Physics marks"
               value={physicsMarks}
               onChange={(e) => setPhysicsMarks(Number(e.target.value))}
               className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -562,6 +586,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Chemistry</label>
             <input
               type="number"
+              aria-label="Chemistry marks"
               value={chemistryMarks}
               onChange={(e) => setChemistryMarks(Number(e.target.value))}
               className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -571,6 +596,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Maths</label>
             <input
               type="number"
+              aria-label="Mathematics marks"
               value={mathematicsMarks}
               onChange={(e) => setMathematicsMarks(Number(e.target.value))}
               className="w-full px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
@@ -580,6 +606,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Max Marks</label>
             <input
               type="number"
+              aria-label="Maximum marks"
               min={1}
               value={maxMarks}
               onChange={(e) => setMaxMarks(Number(e.target.value))}
@@ -593,6 +620,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-600 mb-1">Correct</label>
             <input
               type="number"
+              aria-label="Correct answers"
               min={0}
               value={correctQuestions}
               onChange={(e) => setCorrectQuestions(Number(e.target.value))}
@@ -603,6 +631,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-600 mb-1">Incorrect</label>
             <input
               type="number"
+              aria-label="Incorrect answers"
               min={0}
               value={incorrectQuestions}
               onChange={(e) => setIncorrectQuestions(Number(e.target.value))}
@@ -613,6 +642,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-600 mb-1">Unattempted</label>
             <input
               type="number"
+              aria-label="Unattempted questions"
               min={0}
               value={unattemptedQuestions}
               onChange={(e) => setUnattemptedQuestions(Number(e.target.value))}
@@ -638,6 +668,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Percentile (optional)</label>
             <input
               type="number"
+              aria-label="Percentile"
               step="0.01"
               min={0}
               max={100}
@@ -651,6 +682,7 @@ export const QuickMockTestModal: React.FC<{
             <label className="block text-xs font-medium text-slate-700 mb-1">Rank (optional)</label>
             <input
               type="number"
+              aria-label="Rank"
               min={1}
               value={rank}
               onChange={(e) => setRank(e.target.value)}
@@ -664,6 +696,7 @@ export const QuickMockTestModal: React.FC<{
           <label className="block text-xs font-medium text-slate-700 mb-1">Analysis Notes</label>
           <textarea
             rows={2}
+            aria-label="Analysis Notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Silly mistakes, time management, weak chapters..."

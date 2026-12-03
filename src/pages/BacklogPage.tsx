@@ -298,6 +298,7 @@ export const BacklogPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Lecture subject"
                 value={subject}
                 onChange={(e) => {
                   setSubject(e.target.value as Subject);
@@ -313,6 +314,7 @@ export const BacklogPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
               <select
+                aria-label="Lecture chapter"
                 value={chapterId}
                 onChange={(e) => setChapterId(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -332,6 +334,7 @@ export const BacklogPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Lecture Number</label>
               <input
                 type="number"
+                aria-label="Lecture number"
                 min={1}
                 required
                 value={lectureNumber}
@@ -343,6 +346,7 @@ export const BacklogPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Lecture Title</label>
               <input
                 type="text"
+                aria-label="Lecture title"
                 required
                 value={lectureTitle}
                 onChange={(e) => setLectureTitle(e.target.value)}
@@ -357,6 +361,7 @@ export const BacklogPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Duration (min)</label>
               <input
                 type="number"
+                aria-label="Estimated lecture duration in minutes"
                 min={10}
                 step={5}
                 value={estimatedMinutes}
@@ -368,6 +373,7 @@ export const BacklogPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Target Deadline</label>
               <input
                 type="date"
+                aria-label="Target deadline"
                 required
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
@@ -377,6 +383,7 @@ export const BacklogPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
               <select
+                aria-label="Lecture status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as BacklogStatus)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"

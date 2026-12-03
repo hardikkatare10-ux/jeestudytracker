@@ -1,20 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
-  Legend,
-} from 'recharts';
 import {
   Plus,
   CheckCircle2,
@@ -26,7 +11,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ParentConnectReportModal } from '../components/ParentConnectReportModal';
+import { DeferredDashboardCharts } from '../components/dashboard/DeferredDashboardCharts';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import {
   getStudyHoursStats,
@@ -36,18 +21,22 @@ import {
   getRevisionBuckets,
 } from '../utils/calculations';
 import { formatMinutesToHours, formatShortDate, formatStudyHours, getLastNDays, getTotalSessionMinutes, getTodayStr, getWeekDates } from '../utils/dateUtils';
-import {
-  QuickMockTestModal,
-  QuickTaskModal,
-  ScheduleRevisionModal,
-  StudySessionModal,
-} from '../components/modals/QuickActionModals';
 
-const SUBJECT_COLORS: Record<string, string> = {
-  Physics: 'var(--app-accent)',
-  Chemistry: 'var(--app-chart-secondary)',
-  Mathematics: 'var(--app-chart-tertiary)',
-};
+const ParentConnectReportModal = lazy(() =>
+  import('../components/ParentConnectReportModal').then(({ ParentConnectReportModal: Modal }) => ({ default: Modal }))
+);
+const StudySessionModal = lazy(() =>
+  import('../components/modals/QuickActionModals').then(({ StudySessionModal: Modal }) => ({ default: Modal }))
+);
+const QuickTaskModal = lazy(() =>
+  import('../components/modals/QuickActionModals').then(({ QuickTaskModal: Modal }) => ({ default: Modal }))
+);
+const ScheduleRevisionModal = lazy(() =>
+  import('../components/modals/QuickActionModals').then(({ ScheduleRevisionModal: Modal }) => ({ default: Modal }))
+);
+const QuickMockTestModal = lazy(() =>
+  import('../components/modals/QuickActionModals').then(({ QuickMockTestModal: Modal }) => ({ default: Modal }))
+);
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -123,6 +112,15 @@ export const DashboardPage: React.FC = () => {
       }))
       .filter((x) => x.hours > 0);
   }, [data.sessions]);
+
+  const subjectHours = useMemo(
+    () => ({
+      Physics: getTotalSessionMinutes(data.sessions.filter((session) => session.subject === 'Physics')),
+      Chemistry: getTotalSessionMinutes(data.sessions.filter((session) => session.subject === 'Chemistry')),
+      Mathematics: getTotalSessionMinutes(data.sessions.filter((session) => session.subject === 'Mathematics')),
+    }),
+    [data.sessions]
+  );
 
   // Chapter completion chart
   const chapterCompletionData = useMemo(() => {
@@ -454,139 +452,45 @@ export const DashboardPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Weekly Target vs Actual */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Weekly Target vs Actual Performance</h3>
-                <p className="text-xs text-slate-500">Hours studied this week ({formatMinutesToHours(studyStats.weeklyMinutes)} / {formatStudyHours(data.settings.weeklyStudyTargetHours)})</p>
-              </div>
-            </div>
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weeklyChartData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
-                  <YAxis tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="h" />
-                  <Tooltip
-                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="actual" name="Actual (hrs)" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="target" name="Daily Target (hrs)" fill="var(--app-border)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Monthly / 14-Day Study Hours & Daily Productivity */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Daily Study Hours &amp; Productivity</h3>
-                <p className="text-xs text-slate-500">Last 14 days · Monthly total: {formatMinutesToHours(studyStats.monthlyMinutes)}</p>
-              </div>
-            </div>
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dailyTrendData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} tickFormatter={(v) => formatMinutesToHours(Math.floor(Number(v) * 60))} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="%" domain={[0, 100]} />
-                  <Tooltip
-                    formatter={(val, name) => String(name).includes('Productivity') ? `${val ?? 0}%` : formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))}
-                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line yAxisId="left" type="monotone" dataKey="hours" name="Hours" stroke="var(--app-accent)" strokeWidth={2} dot={{ r: 3 }} />
-                  <Line yAxisId="right" type="monotone" dataKey="productivity" name="Productivity %" stroke="var(--app-success)" strokeWidth={2} dot={{ r: 2 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Subject-wise Study Distribution */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <h3 className="text-sm font-semibold text-slate-900">Subject-wise Study Distribution</h3>
-            <p className="text-xs text-slate-500 mb-4">Cumulative hours logged across P / C / M</p>
-            {subjectDistributionData.length === 0 ? (
-              <div className="h-56 flex flex-col items-center justify-center text-center text-xs text-slate-500">
-                <p>No study sessions logged yet.</p>
-                <button
-                  type="button"
-                  onClick={() => setSessionModalOpen(true)}
-                  className="mt-2 text-blue-600 font-medium hover:underline"
-                >
-                  Log your first session
-                </button>
-              </div>
-            ) : (
-              <div className="h-56 w-full flex flex-col sm:flex-row items-center">
-                <div className="w-full sm:w-1/2 h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={subjectDistributionData}
-                        dataKey="hours"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={45}
-                        outerRadius={75}
-                        paddingAngle={2}
-                      >
-                        {subjectDistributionData.map((entry) => (
-                          <Cell key={entry.name} fill={SUBJECT_COLORS[entry.name] || 'var(--app-accent)'} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(val) => formatMinutesToHours(Math.floor(Number(val ?? 0) * 60))} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="w-full sm:w-1/2 space-y-2.5 pl-0 sm:pl-4">
-                  {(['Physics', 'Chemistry', 'Mathematics'] as const).map((subj) => (
-                    <div key={subj} className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-700">{subj}</span>
-                      <span className="font-mono tabular-nums text-slate-900 font-semibold">
-                        {formatMinutesToHours(getTotalSessionMinutes(data.sessions.filter(s => s.subject === subj)))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Chapter Completion Graph */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <h3 className="text-sm font-semibold text-slate-900">Chapter Completion Graph</h3>
-            <p className="text-xs text-slate-500 mb-4">Syllabus milestone progress by subject and class</p>
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chapterCompletionData} margin={{ top: 5, right: 10, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--app-chart-grid)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--app-muted)' }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--app-muted)' }} unit="%" />
-                  <Tooltip
-                    formatter={(val) => [`${val ?? 0}%`, 'Completion']}
-                    contentStyle={{ borderRadius: '8px', borderColor: 'var(--app-chart-grid)', fontSize: '12px' }}
-                  />
-                  <Bar dataKey="percent" name="Completion %" fill="var(--app-accent)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
+        <DeferredDashboardCharts
+          weeklyChartData={weeklyChartData}
+          dailyTrendData={dailyTrendData}
+          subjectDistributionData={subjectDistributionData}
+          subjectHours={subjectHours}
+          chapterCompletionData={chapterCompletionData}
+          weeklyMinutes={studyStats.weeklyMinutes}
+          weeklyTargetHours={data.settings.weeklyStudyTargetHours}
+          monthlyMinutes={studyStats.monthlyMinutes}
+          onLogStudySession={() => setSessionModalOpen(true)}
+        />
       </section>
 
       {/* Quick Action Modals */}
-      <StudySessionModal open={sessionModalOpen} onClose={() => setSessionModalOpen(false)} />
-      <QuickTaskModal open={taskModalOpen} onClose={() => setTaskModalOpen(false)} />
-      <ScheduleRevisionModal open={revisionModalOpen} onClose={() => setRevisionModalOpen(false)} />
-      <QuickMockTestModal open={mockModalOpen} onClose={() => setMockModalOpen(false)} />
-      <ParentConnectReportModal open={parentReportOpen} onClose={() => setParentReportOpen(false)} />
+      {sessionModalOpen && (
+        <Suspense fallback={null}>
+          <StudySessionModal open onClose={() => setSessionModalOpen(false)} />
+        </Suspense>
+      )}
+      {taskModalOpen && (
+        <Suspense fallback={null}>
+          <QuickTaskModal open onClose={() => setTaskModalOpen(false)} />
+        </Suspense>
+      )}
+      {revisionModalOpen && (
+        <Suspense fallback={null}>
+          <ScheduleRevisionModal open onClose={() => setRevisionModalOpen(false)} />
+        </Suspense>
+      )}
+      {mockModalOpen && (
+        <Suspense fallback={null}>
+          <QuickMockTestModal open onClose={() => setMockModalOpen(false)} />
+        </Suspense>
+      )}
+      {parentReportOpen && (
+        <Suspense fallback={null}>
+          <ParentConnectReportModal open onClose={() => setParentReportOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

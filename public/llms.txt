@@ -1,0 +1,43 @@
+# Mission IIT-JEE
+
+> Mission IIT-JEE is a browser-based study planner and progress tracker for students preparing for JEE Main and JEE Advanced.
+
+Base URL: https://jeestudytracker.vercel.app/
+
+The application helps students organize preparation, track progress, and practice with timed mock exams. Its pages are app routes; study records and settings are managed in the application.
+
+## Application pages
+
+- [Dashboard](/): Study overview.
+- [Syllabus Tracker](/syllabus): Track syllabus progress.
+- [Study Sessions](/sessions): Record study sessions.
+- [Daily Tasks](/tasks): Manage daily study tasks.
+- [Backlog Manager](/backlog): Track unfinished work.
+- [Revision Planner](/revisions): Plan revision.
+- [Mock Tests](/mock-tests): Track mock tests and open the timed exam.
+- [Timed Mock Exam](/mock-exam): Take a timed practice exam.
+- [Habit Tracker](/habits): Track study habits.
+- [Calendar](/calendar): View study activity by date.
+- [Analytics](/analytics): Review study and progress analytics.
+- [Notes](/notes): Keep study notes.
+- [Settings](/settings): Configure the application.
+
+## Existing features
+
+- Study-session logging with subject, chapter, study type, and elapsed-time tracking.
+- Daily task planning and completion tracking, including priorities and due dates.
+- Syllabus milestones and progress tracking for JEE Main and JEE Advanced.
+- Backlog management, spaced revision planning, habit tracking, and calendar reminders.
+- Mock-test records, analytics, and timed question-bank practice.
+- Notes, resource links, theme preferences, data backup and restore, and optional browser installation.
+- Pomodoro focus timer and optional parent-report preview and sharing tools.
+
+## Public machine-readable resources
+
+- [Question bank documentation](/data/question-bank/README.md): Describes the public question-bank exports, their fields, and source notes.
+- [Combined JEE Main and Advanced question bank](/data/question-bank/jee-question-bank.json): Public JSON question-bank export.
+- [JEE Main question bank](/data/question-bank/jee-main.json): Public JSON question-bank export.
+- [JEE Advanced question bank](/data/question-bank/jee-advanced.json): Public JSON question-bank export.
+- [AI Catalog](/.well-known/ai-catalog.json): Catalog of the public website guide and question-bank JSON resources.
+- [Sitemap](/sitemap.xml): Public sitemap containing the site's homepage.
+- [Robots policy](/robots.txt): Public crawler access policy.

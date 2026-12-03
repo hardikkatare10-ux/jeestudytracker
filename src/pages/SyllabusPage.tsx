@@ -193,6 +193,7 @@ export const SyllabusPage: React.FC = () => {
                       type="text"
                       value={versionInput}
                       onChange={(e) => setVersionInput(e.target.value)}
+                      aria-label="Syllabus version"
                       className="px-2 py-0.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                     <button
@@ -343,6 +344,7 @@ export const SyllabusPage: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search chapters"
             placeholder="Search chapter across Physics, Chemistry, Mathematics..."
             className="w-full pl-9 pr-8 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
@@ -519,6 +521,7 @@ export const SyllabusPage: React.FC = () => {
                                 >
                                   <input
                                     type="text"
+                                    aria-label={`Chapter name for ${ch.name}`}
                                     autoFocus
                                     value={editingChapterName}
                                     onChange={(e) => setEditingChapterName(e.target.value)}
@@ -660,6 +663,7 @@ export const SyllabusPage: React.FC = () => {
             </label>
             <input
               type="text"
+              aria-label="Checklist column name"
               required
               autoFocus
               value={newColumnLabel}

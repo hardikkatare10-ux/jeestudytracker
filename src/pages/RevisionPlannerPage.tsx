@@ -150,9 +150,9 @@ export const RevisionPlannerPage: React.FC = () => {
       {displayedList.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
           <RotateCcw className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-          <h3 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-slate-900">
             No chapters in &ldquo;{activeTab}&rdquo;
-          </h3>
+          </h2>
           <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
             Schedule a revision date for any chapter or switch to &ldquo;All Chapters&rdquo; to log a revision cycle.
           </p>
@@ -279,6 +279,7 @@ export const RevisionPlannerPage: React.FC = () => {
                 </label>
                 <input
                   type="number"
+                  aria-label={`Default revision interval ${idx + 1} days`}
                   min={1}
                   required
                   value={intervals[idx]}
@@ -336,6 +337,7 @@ export const RevisionPlannerPage: React.FC = () => {
                 </label>
                 <input
                   type="number"
+                  aria-label={`Custom revision interval ${idx + 1} days`}
                   min={1}
                   required
                   value={chIntervals[idx]}

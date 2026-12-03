@@ -18,7 +18,9 @@ export const PomodoroTimer: React.FC = () => {
   const [state, setState] = useState<PomodoroState>(loadPomodoroState);
   const [now, setNow] = useState(Date.now());
   const handledEndRef = useRef<number | null>(null);
-  useEffect(() => { localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state)); }, [state]);
+  useEffect(() => {
+    localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state));
+  }, [state]);
   useEffect(() => { if (state.status !== 'running') return; const id = window.setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, [state.status]);
   const remaining = state.status === 'running' && state.endsAt ? Math.max(0, Math.ceil((state.endsAt - now) / 1000)) : state.remaining;
   useEffect(() => {

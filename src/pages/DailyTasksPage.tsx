@@ -174,6 +174,7 @@ export const DailyTasksPage: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search tasks or chapters"
               placeholder="Search tasks or chapters..."
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg"
             />
@@ -182,6 +183,7 @@ export const DailyTasksPage: React.FC = () => {
           <select
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value as Subject | 'General' | 'All')}
+            aria-label="Filter tasks by subject"
             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
           >
             <option value="All">All Subjects</option>
@@ -194,6 +196,7 @@ export const DailyTasksPage: React.FC = () => {
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | 'All')}
+            aria-label="Filter tasks by priority"
             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
           >
             <option value="All">All Priorities</option>
@@ -310,6 +313,7 @@ export const DailyTasksPage: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700 mb-1">Task Title</label>
             <input
               type="text"
+              aria-label="Task title"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -322,6 +326,7 @@ export const DailyTasksPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
               <select
+                aria-label="Task subject"
                 value={subject}
                 onChange={(e) => {
                   setSubject(e.target.value as Subject | 'General');
@@ -338,6 +343,7 @@ export const DailyTasksPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Chapter</label>
               <select
+                aria-label="Task chapter"
                 value={chapterId}
                 onChange={(e) => setChapterId(e.target.value)}
                 disabled={subject === 'General'}
@@ -357,6 +363,7 @@ export const DailyTasksPage: React.FC = () => {
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Priority</label>
               <select
+                aria-label="Task priority"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -370,6 +377,7 @@ export const DailyTasksPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Due Date</label>
               <input
                 type="date"
+                aria-label="Task due date"
                 required
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
@@ -380,6 +388,7 @@ export const DailyTasksPage: React.FC = () => {
               <label className="block text-xs font-medium text-slate-700 mb-1">Est. Minutes</label>
               <input
                 type="number"
+                aria-label="Estimated task minutes"
                 min={5}
                 step={5}
                 value={estimatedMinutes}
@@ -392,6 +401,7 @@ export const DailyTasksPage: React.FC = () => {
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
             <select
+              aria-label="Task status"
               value={status}
               onChange={(e) => setStatus(e.target.value as TaskStatus)}
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
